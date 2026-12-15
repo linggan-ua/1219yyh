@@ -161,6 +161,9 @@
       this.slashArcs = [];
       this.gridBars = [];
       this.trail = [];
+      this.activeTouches = {};
+      this.padAimL = { active: false, nx: 0, ny: 0 };
+      this.padAimR = { active: false, nx: 0, ny: 0 };
 
       this._tmpBladeDir = new THREE.Vector3();
 
@@ -445,15 +448,27 @@
         );
         sb.glowMat.opacity = 0.88 - 0.33 * rEase;
       } else {
-        // 阶段 3：音乐律动待机守备
+        // 阶段 3：音乐律动待机守备（若手指正按在左/右空白区，光剑实时跟随拇指微调瞄准）
+        var pad = sb.sideSign < 0 ? this.padAimL : this.padAimR;
         sb.curHilt.copy(sb.restHilt);
-        sb.curHilt.y += Math.sin(this.time * 3.0 + sb.sideSign) * 0.014;
-        sb.curAim.set(
-          sb.restAim.x + Math.sin(this.time * 2.6) * 0.025,
-          sb.restAim.y + Math.cos(this.time * 3.0) * 0.025 + this.beatPulse * 0.055,
-          sb.restAim.z
-        );
-        sb.glowMat.opacity = 0.55 + this.beatPulse * 0.14;
+        if (pad && pad.active) {
+          sb.curHilt.x += pad.nx * 0.14;
+          sb.curHilt.y += -pad.ny * 0.12;
+          sb.curAim.set(
+            sb.restAim.x + pad.nx * 0.42,
+            sb.restAim.y - pad.ny * 0.36 + this.beatPulse * 0.05,
+            sb.restAim.z
+          );
+          sb.glowMat.opacity = 0.74 + this.beatPulse * 0.14;
+        } else {
+          sb.curHilt.y += Math.sin(this.time * 3.0 + sb.sideSign) * 0.014;
+          sb.curAim.set(
+            sb.restAim.x + Math.sin(this.time * 2.6) * 0.025,
+            sb.restAim.y + Math.cos(this.time * 3.0) * 0.025 + this.beatPulse * 0.055,
+            sb.restAim.z
+          );
+          sb.glowMat.opacity = 0.55 + this.beatPulse * 0.14;
+        }
       }
 
       sb.pivot.position.copy(sb.curHilt);
@@ -619,7 +634,28 @@
         return window.SABER_AR.isActive() && (self.roundState === 'playing' || self.roundState === 'ending');
       };
 
-      var activeTouch = null;
+      var setPadHighlight = function (isRight, on) {
+        var el = document.getElementById(isRight ? 'pad-right' : 'pad-left');
+        if (el) el.classList.toggle('active', !!on);
+      };
+
+      var spawnPadRipple = function (x, y, isRight) {
+        var layer = document.getElementById('fx-layer');
+        if (!layer) return;
+        var el = document.createElement('div');
+        el.className = 'touch-pad-pulse ' + (isRight ? 'cyan' : 'pink');
+        el.style.left = Math.round(x) + 'px';
+        el.style.top = Math.round(y) + 'px';
+        layer.appendChild(el);
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 420);
+      };
+
+      var updatePadAim = function (t, x, y) {
+        var pad = t.isRight ? self.padAimR : self.padAimL;
+        pad.active = true;
+        pad.nx = Math.max(-1, Math.min(1, (x - t.originX) / 90));
+        pad.ny = Math.max(-1, Math.min(1, (y - t.originY) / 90));
+      };
 
       window.addEventListener('pointerdown', function (ev) {
         if (isUi(ev) || !canSlashNow()) return;
@@ -629,69 +665,118 @@
           var ph = document.getElementById('play-hint');
           if (ph) ph.classList.add('faded');
         }
-        activeTouch = {
-          startX: ev.clientX,
-          startY: ev.clientY,
+
+        var isRight = ev.clientX >= (window.innerWidth || 1) * 0.5;
+        var t = {
+          id: ev.pointerId,
+          isRight: isRight,
+          originX: ev.clientX,
+          originY: ev.clientY,
+          anchorX: ev.clientX,
+          anchorY: ev.clientY,
           lastX: ev.clientX,
           lastY: ev.clientY,
+          lastUx: 0,
+          lastUy: 0,
           slashedCount: 0,
-          whooshed: false
+          whooshed: false,
+          lastSwingAt: 0
         };
-        self._addTrailPoint(ev.clientX, ev.clientY);
+        self.activeTouches[ev.pointerId] = t;
+        updatePadAim(t, ev.clientX, ev.clientY);
+        setPadHighlight(isRight, true);
+        spawnPadRipple(ev.clientX, ev.clientY, isRight);
+        self._addTrailPoint(ev.clientX, ev.clientY, isRight, ev.pointerId);
       }, { passive: true });
 
       window.addEventListener('pointermove', function (ev) {
-        if (!activeTouch || isUi(ev) || !canSlashNow()) return;
-        var dxStep = ev.clientX - activeTouch.lastX;
-        var dyStep = ev.clientY - activeTouch.lastY;
-        if (Math.hypot(dxStep, dyStep) < 5) return;
+        var t = self.activeTouches[ev.pointerId];
+        if (!t || !canSlashNow()) return;
 
-        var p0 = { x: activeTouch.lastX, y: activeTouch.lastY };
+        var dxStep = ev.clientX - t.lastX;
+        var dyStep = ev.clientY - t.lastY;
+        var stepDist = Math.hypot(dxStep, dyStep);
+        if (stepDist < 4) return;
+
+        var p0 = { x: t.lastX, y: t.lastY };
         var p1 = { x: ev.clientX, y: ev.clientY };
-        activeTouch.lastX = ev.clientX;
-        activeTouch.lastY = ev.clientY;
-        self._addTrailPoint(ev.clientX, ev.clientY);
+        t.lastX = ev.clientX;
+        t.lastY = ev.clientY;
+        updatePadAim(t, ev.clientX, ev.clientY);
+        self._addTrailPoint(ev.clientX, ev.clientY, t.isRight, ev.pointerId);
 
-        var totalDx = ev.clientX - activeTouch.startX;
-        var totalDy = ev.clientY - activeTouch.startY;
-        var totalDist = Math.hypot(totalDx, totalDy);
+        // 支持空白区不抬手连续挥砍：折返或滑完一挥后自动开启新一记挥斩！
+        var nowMs = performance.now();
+        var stepUx = dxStep / stepDist;
+        var stepUy = dyStep / stepDist;
+        var reversed = t.whooshed && (stepUx * t.lastUx + stepUy * t.lastUy < -0.25);
+        var segDx = ev.clientX - t.anchorX;
+        var segDy = ev.clientY - t.anchorY;
+        var segDist = Math.hypot(segDx, segDy);
 
-        if (totalDist >= 12) {
-          var ux = totalDx / totalDist;
-          var uy = totalDy / totalDist;
-          var isRight = activeTouch.startX >= (window.innerWidth || 1) * 0.5;
+        if (reversed || (t.whooshed && segDist > 54 && nowMs - t.lastSwingAt > 125)) {
+          t.anchorX = p0.x;
+          t.anchorY = p0.y;
+          t.whooshed = false;
+          segDx = ev.clientX - t.anchorX;
+          segDy = ev.clientY - t.anchorY;
+          segDist = Math.hypot(segDx, segDy);
+        }
 
-          // 先检测是否命中场上音块（命中则直接锁定音块三维中心劈斩）
-          var hits = self._evaluateSlash(p0, p1, ux, uy, isRight, false);
-          activeTouch.slashedCount += hits;
+        if (segDist >= 11) {
+          var ux = segDx / segDist;
+          var uy = segDy / segDist;
+          t.lastUx = ux;
+          t.lastUy = uy;
 
-          if (!activeTouch.whooshed) {
-            activeTouch.whooshed = true;
-            window.SABER_AUDIO.playWhoosh(isRight);
-            if (hits === 0) {
-              self._swing3DSaber(isRight, ux, uy, null);
+          // 先检测是否命中该侧音块（支持直接划方块，也支持在左/右空白区遥控劈斩！）
+          var hits = self._evaluateSlash(p0, p1, ux, uy, t.isRight, false);
+          t.slashedCount += hits;
+
+          if (!t.whooshed || hits > 0) {
+            if (!t.whooshed) {
+              t.whooshed = true;
+              t.lastSwingAt = nowMs;
+              window.SABER_AUDIO.playWhoosh(t.isRight);
+              if (hits === 0) {
+                self._swing3DSaber(t.isRight, ux, uy, null);
+              }
             }
           }
         }
       }, { passive: true });
 
       var end = function (ev) {
-        if (!activeTouch) return;
-        var t = activeTouch;
-        activeTouch = null;
+        var t = self.activeTouches[ev.pointerId];
+        if (!t) return;
+        delete self.activeTouches[ev.pointerId];
+
+        // 检查同侧是否还有其他手指按着
+        var sideStillDown = false;
+        var keys = Object.keys(self.activeTouches);
+        for (var k = 0; k < keys.length; k++) {
+          if (self.activeTouches[keys[k]].isRight === t.isRight) sideStillDown = true;
+        }
+        if (!sideStillDown) {
+          var pad = t.isRight ? self.padAimR : self.padAimL;
+          pad.active = false;
+          pad.nx = 0;
+          pad.ny = 0;
+          setPadHighlight(t.isRight, false);
+        }
+
         if (!canSlashNow()) return;
 
-        // 畅爽模式单手轻点兜底：轻触左/右屏即驱动对应光剑向内斜斩当前音块
-        if (t.slashedCount === 0 && self.difficulty === 'casual') {
-          var x = ev.clientX || t.startX;
-          var y = ev.clientY || t.startY;
-          var isRight = x >= (window.innerWidth || 1) * 0.5;
-          var tapUx = isRight ? -0.52 : 0.52;
+        // 左右空白区轻点兜底：未触发滑斩时，轻触左/右半屏即刻挥动对应光剑向内劈斩！
+        if (t.slashedCount === 0 && !t.whooshed) {
+          var x = ev.clientX || t.originX;
+          var y = ev.clientY || t.originY;
+          var tapUx = t.isRight ? -0.52 : 0.52;
           var tapUy = 0.85;
-          window.SABER_AUDIO.playWhoosh(isRight);
-          var hits = self._evaluateSlash({ x: x, y: y }, { x: x + tapUx * 12, y: y + tapUy * 12 }, tapUx, tapUy, isRight, true);
+          window.SABER_AUDIO.playWhoosh(t.isRight);
+          var hits = self._evaluateSlash({ x: x, y: y }, { x: x + tapUx * 12, y: y + tapUy * 12 }, tapUx, tapUy, t.isRight, true);
           if (hits === 0) {
-            self._swing3DSaber(isRight, tapUx, tapUy, null);
+            self._swing3DSaber(t.isRight, tapUx, tapUy, null);
           }
         }
       };
@@ -699,11 +784,12 @@
       window.addEventListener('pointercancel', end, { passive: true });
     },
 
-    _addTrailPoint: function (x, y) {
+    _addTrailPoint: function (x, y, isRight, pid) {
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      var col = x < (window.innerWidth * 0.5) ? '#ff1f71' : '#00f0ff';
-      this.trail.push({ x: x * dpr, y: y * dpr, life: 1.0, col: col });
-      if (this.trail.length > 20) this.trail.shift();
+      var rightSide = (typeof isRight === 'boolean') ? isRight : (x >= (window.innerWidth * 0.5));
+      var col = rightSide ? '#00f0ff' : '#ff1f71';
+      this.trail.push({ x: x * dpr, y: y * dpr, life: 1.0, col: col, pid: pid });
+      if (this.trail.length > 36) this.trail.shift();
     },
 
     _distSegPoint: function (ax, ay, bx, by, px, py) {
@@ -718,8 +804,8 @@
       var wPos = new THREE.Vector3();
       var hits = 0;
 
-      var minZ = this.difficulty === 'casual' ? (HIT_Z - 1.45) : (HIT_Z - 1.08);
-      var maxZ = HIT_Z + 0.65;
+      var minZ = this.difficulty === 'casual' ? (HIT_Z - 1.85) : (HIT_Z - 1.28);
+      var maxZ = HIT_Z + 0.85;
 
       var candidates = [];
       for (var i = 0; i < this.blocks.length; i++) {
@@ -1120,6 +1206,7 @@
         for (var i = 1; i < this.trail.length; i++) {
           var p0 = this.trail[i - 1];
           var p1 = this.trail[i];
+          if (p0.pid !== p1.pid) continue;
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y);
           ctx.lineTo(p1.x, p1.y);

@@ -56,6 +56,64 @@ body.preview-backdrop::before {
   100% { opacity: 0; transform: translate(-50%, -115%) scale(.92); }
 }
 
+/* 左/右空白区按压能量波纹与侧边双剑遥控提示 */
+.touch-pad-pulse {
+  position: absolute;
+  width: 64px; height: 64px; border-radius: 50%;
+  transform: translate(-50%, -50%) scale(.4);
+  border: 2px solid #fff;
+  animation: padRipple .42s cubic-bezier(.16, .84, .32, 1) forwards;
+}
+.touch-pad-pulse.pink {
+  border-color: var(--pink);
+  box-shadow: 0 0 18px rgba(255, 31, 113, .65), inset 0 0 12px rgba(255, 31, 113, .35);
+}
+.touch-pad-pulse.cyan {
+  border-color: var(--cyan);
+  box-shadow: 0 0 18px rgba(0, 240, 255, .65), inset 0 0 12px rgba(0, 240, 255, .35);
+}
+@keyframes padRipple {
+  0% { opacity: .9; transform: translate(-50%, -50%) scale(.38); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.55); }
+}
+
+.saber-pad {
+  position: absolute;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  width: 24vw; max-width: 112px; height: 116px;
+  border-radius: 18px;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 10px;
+  pointer-events: none;
+  opacity: .42;
+  transition: opacity .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.saber-pad span {
+  font-size: 9px; font-weight: 800; letter-spacing: .16em;
+  color: rgba(255, 255, 255, .75);
+}
+.saber-pad.pad-left {
+  left: 10px;
+  border: 1px dashed rgba(255, 31, 113, .45);
+  background: linear-gradient(180deg, rgba(255, 31, 113, .02), rgba(255, 31, 113, .11));
+}
+.saber-pad.pad-right {
+  right: 10px;
+  border: 1px dashed rgba(0, 240, 255, .45);
+  background: linear-gradient(180deg, rgba(0, 240, 255, .02), rgba(0, 240, 255, .11));
+}
+.saber-pad.active { opacity: .95; transform: scale(1.03); }
+.saber-pad.pad-left.active {
+  border-style: solid;
+  border-color: var(--pink);
+  box-shadow: 0 0 22px rgba(255, 31, 113, .38), inset 0 0 18px rgba(255, 31, 113, .22);
+}
+.saber-pad.pad-right.active {
+  border-style: solid;
+  border-color: var(--cyan);
+  box-shadow: 0 0 22px rgba(0, 240, 255, .38), inset 0 0 18px rgba(0, 240, 255, .22);
+}
+
 #ui {
   position: fixed; inset: 0; z-index: 10;
   pointer-events: none;

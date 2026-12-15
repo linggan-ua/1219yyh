@@ -67,11 +67,7 @@
         try { navigator.audioSession.type = 'playback'; } catch (e) {}
       }
 
-      // 提前静默预热浏览器 HTTP 缓存（不提前创建 AudioContext）
-      try {
-        fetch('assets/audio/saber-canon-116.mp3').catch(function () {});
-        fetch('assets/audio/saber-ode-124.mp3').catch(function () {});
-      } catch (e) {}
+      // 实时 Web Audio 合成无需预下载外部音频
 
       this._initStabilizer();
       this._bindMarker();
