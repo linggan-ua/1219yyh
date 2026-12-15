@@ -723,24 +723,22 @@
           segDist = Math.hypot(segDx, segDy);
         }
 
-        if (segDist >= 11) {
+        if (segDist >= 14) {
           var ux = segDx / segDist;
           var uy = segDy / segDist;
           t.lastUx = ux;
           t.lastUy = uy;
 
-          // 先检测是否命中该侧音块（支持直接划方块，也支持在左/右空白区遥控劈斩！）
-          var hits = self._evaluateSlash(p0, p1, ux, uy, t.isRight, false);
+          // 先检测是否命中该侧音块（支持直接划方块，也支持在左/右触控空白区挥砍！）
+          var hits = self._evaluateSlash(p0, p1, ux, uy, t.isRight);
           t.slashedCount += hits;
 
-          if (!t.whooshed || hits > 0) {
-            if (!t.whooshed) {
-              t.whooshed = true;
-              t.lastSwingAt = nowMs;
-              window.SABER_AUDIO.playWhoosh(t.isRight);
-              if (hits === 0) {
-                self._swing3DSaber(t.isRight, ux, uy, null);
-              }
+          if (!t.whooshed) {
+            t.whooshed = true;
+            t.lastSwingAt = nowMs;
+            window.SABER_AUDIO.playWhoosh(t.isRight);
+            if (hits === 0) {
+              self._swing3DSaber(t.isRight, ux, uy, null);
             }
           }
         }
@@ -764,21 +762,7 @@
           pad.ny = 0;
           setPadHighlight(t.isRight, false);
         }
-
-        if (!canSlashNow()) return;
-
-        // 左右空白区轻点兜底：未触发滑斩时，轻触左/右半屏即刻挥动对应光剑向内劈斩！
-        if (t.slashedCount === 0 && !t.whooshed) {
-          var x = ev.clientX || t.originX;
-          var y = ev.clientY || t.originY;
-          var tapUx = t.isRight ? -0.52 : 0.52;
-          var tapUy = 0.85;
-          window.SABER_AUDIO.playWhoosh(t.isRight);
-          var hits = self._evaluateSlash({ x: x, y: y }, { x: x + tapUx * 12, y: y + tapUy * 12 }, tapUx, tapUy, t.isRight, true);
-          if (hits === 0) {
-            self._swing3DSaber(t.isRight, tapUx, tapUy, null);
-          }
-        }
+        // 不再允许“轻点屏幕就砍掉方块”，必须真正划动挥剑才触发斩击！
       };
       window.addEventListener('pointerup', end, { passive: true });
       window.addEventListener('pointercancel', end, { passive: true });
@@ -799,13 +783,14 @@
       return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
     },
 
-    _evaluateSlash: function (p0, p1, ux, uy, isRightSide, isTapFallback) {
+    _evaluateSlash: function (p0, p1, ux, uy, isRightSide) {
       this.blockGroup.updateMatrixWorld(true);
       var wPos = new THREE.Vector3();
       var hits = 0;
 
-      var minZ = this.difficulty === 'casual' ? (HIT_Z - 1.85) : (HIT_Z - 1.28);
-      var maxZ = HIT_Z + 0.85;
+      // 收敛过远的提前抢砍区间，让空白触控区与直接划方块拥有完全一致的 PERFECT 黄金时机
+      var minZ = this.difficulty === 'casual' ? (HIT_Z - 1.22) : (HIT_Z - 1.02);
+      var maxZ = HIT_Z + 0.72;
 
       var candidates = [];
       for (var i = 0; i < this.blocks.length; i++) {
@@ -830,10 +815,11 @@
 
         var req = DIR_VEC[blk.dir];
         var dot = ux * req.x + uy * req.y;
-        var dirMatched = blk.dir === 'any' || dot > (this.difficulty === 'pro' ? 0.36 : 0.05);
+        var dirMatched = blk.dir === 'any' || dot > (this.difficulty === 'pro' ? 0.36 : 0.25);
 
         var dirOk = this.difficulty === 'casual' ? true : dirMatched;
-        var isPerfect = !isTapFallback && dirMatched && item.zDist < 0.56;
+        var perfectWin = this.difficulty === 'casual' ? 0.85 : 0.65;
+        var isPerfect = dirMatched && item.zDist <= perfectWin;
 
         // 严格使用对应颜色的光剑精准穿过该音块三维中心！
         var useRightSaber = (blk.color === 'cyan');

@@ -18,12 +18,12 @@
   document.head.appendChild(base);
 })();
 </script>
-<link rel="stylesheet" href="css/saber.css?v=4">
+<link rel="stylesheet" href="css/saber.css?v=5">
 <script src="aframe.min.js"></script>
 <script src="aframe-ar.js"></script>
-<script src="js/saber-audio.js?v=4"></script>
-<script src="js/saber-ar.js?v=4"></script>
-<script src="js/saber-game.js?v=4"></script>
+<script src="js/saber-audio.js?v=5"></script>
+<script src="js/saber-ar.js?v=5"></script>
+<script src="js/saber-game.js?v=5"></script>
 </head>
 <body>
 
@@ -84,12 +84,18 @@
     <div class="reticle-preview-link" id="reticle-preview">无码预览试玩</div>
   </div>
 
-  <!-- 左/右空白区双剑遥控微光提示（pointer-events: none，不遮挡视野） -->
-  <div class="saber-pad pad-left" id="pad-left" aria-hidden="true"><span>LEFT SABER</span></div>
-  <div class="saber-pad pad-right" id="pad-right" aria-hidden="true"><span>RIGHT SABER</span></div>
+  <!-- 左/右专属光剑挥砍触控框（pointer-events: none，不挡视野，整个左/右半屏均可挥砍） -->
+  <div class="saber-pad pad-left" id="pad-left" aria-hidden="true">
+    <div class="pad-cross"></div>
+    <span>左剑挥砍区</span>
+  </div>
+  <div class="saber-pad pad-right" id="pad-right" aria-hidden="true">
+    <div class="pad-cross"></div>
+    <span>右剑挥砍区</span>
+  </div>
 
   <div class="hud-bottom">
-    <div id="play-hint" class="play-hint">在左/右空白区轻划、连续挥动或轻点，即可双持遥控光剑劈开音块</div>
+    <div id="play-hint" class="play-hint">在左/右挥砍区内顺着方块箭头方向划动，即可触发 PERFECT</div>
     <div class="bottom-bars">
       <div class="mode-bar">
         <button type="button" class="mode-tab active" data-track="canon">星弦卡农</button>
