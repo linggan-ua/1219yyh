@@ -31,15 +31,14 @@
         try { navigator.audioSession.type = 'playback'; } catch (e) {}
       }
 
-      if (this.sceneEl && this.sceneEl.renderer) {
-        this.sceneEl.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      }
-
       this._bindMarker();
       this._bindCamera();
       this._bindStart();
       this._bindHudButtons();
 
+      if (/(?:^|[?&])cube=1(?:&|$)/.test(location.search)) {
+        this._setCubeVisible(true);
+      }
       if (/(?:^|[?&])preview=1(?:&|$)/.test(location.search)) {
         setTimeout(function () { self.setPreviewMode(true); }, 200);
       }
@@ -109,6 +108,12 @@
           btnMute.textContent = next ? '已静音' : '声音';
         });
       }
+      var btnCube = document.getElementById('btn-cube');
+      if (btnCube) {
+        btnCube.addEventListener('click', function () {
+          self._setCubeVisible(!self.cubeVisible);
+        });
+      }
       var startPreview = document.getElementById('start-preview-btn');
       if (startPreview) {
         startPreview.addEventListener('click', function () {
@@ -164,6 +169,14 @@
       }
     },
 
+    _setCubeVisible: function (on) {
+      this.cubeVisible = !!on;
+      var cube = document.getElementById('debug-cube');
+      if (cube) cube.setAttribute('visible', this.cubeVisible);
+      var btn = document.getElementById('btn-cube');
+      if (btn) btn.classList.toggle('on', this.cubeVisible);
+    },
+
     _findVideo: function () {
       var v = document.querySelector('#arjs-video');
       if (v) return v;
@@ -173,19 +186,6 @@
 
     _isLive: function (v) {
       return !!(v && v.tagName === 'VIDEO' && v.srcObject && v.readyState >= 2);
-    },
-
-    _forceSize: function () {
-      var r = this.sceneEl && this.sceneEl.renderer;
-      if (!r) return;
-      var c = r.domElement;
-      var rect = c.getBoundingClientRect ? c.getBoundingClientRect() : null;
-      var w = Math.max(1, (rect && rect.width) || window.innerWidth || 0);
-      var h = Math.max(1, (rect && rect.height) || window.innerHeight || 0);
-      var dpr = r.getPixelRatio ? r.getPixelRatio() : 1;
-      if (c.width !== Math.floor(w * dpr) || c.height !== Math.floor(h * dpr)) {
-        r.setSize(w, h, false);
-      }
     },
 
     _bindCamera: function () {
@@ -217,10 +217,6 @@
           self._openCamera();
         });
       }
-
-      setTimeout(function () { self._forceSize(); }, 300);
-      setTimeout(function () { self._forceSize(); }, 1400);
-      window.addEventListener('resize', function () { self._forceSize(); });
     },
 
     _onLive: function () {
@@ -249,14 +245,18 @@
         this.setPreviewMode(true);
         return;
       }
+      // 严格使用 640x480 (4:3)，与 AR.js camera_para.dat 标定参数完全一致，避免 PnP 姿态倾斜
       navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false
       }).then(function (stream) {
         var v = self._findVideo();
         if (!v) { self._onLive(); return; }
         if (!v.parentNode) {
-          v.style.cssText = 'position:fixed;top:0;left:0;z-index:0;';
+          v.style.position = 'absolute';
+          v.style.top = '0px';
+          v.style.left = '0px';
+          v.style.zIndex = '-2';
           v.id = 'arjs-video';
           document.body.appendChild(v);
           var arjs = self.sceneEl && self.sceneEl.systems && self.sceneEl.systems.arjs;
@@ -267,9 +267,15 @@
         v.muted = true;
         var p = v.play();
         if (p && p.catch) p.catch(function () {});
+        v.addEventListener('loadedmetadata', function () {
+          window.dispatchEvent(new Event('resize'));
+        }, { once: true });
         if (self._isLive(v)) self._onLive();
         else {
-          v.addEventListener('loadeddata', function () { self._onLive(); }, { once: true });
+          v.addEventListener('loadeddata', function () {
+            window.dispatchEvent(new Event('resize'));
+            self._onLive();
+          }, { once: true });
           setTimeout(function () { self._onLive(); }, 800);
         }
       }).catch(function () {
