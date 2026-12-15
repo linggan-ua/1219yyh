@@ -1,6 +1,7 @@
 /**
- * 时光织音 · ECHOES — 轻量独立 AR 底座（纯摄像头，零麦克风）
- * 默认 AR 盯码，支持右上角一键「预览」，扫到真码自动切回 AR 盯码
+ * AR 光剑切音块 — 严格对齐官方 cubemap.html 的稳定 AR 底座（纯摄像头，零麦克风）
+ * - 不篡改 AR.js 的 video/canvas 尺寸与居中偏移，确保 3D 纵深与跑道完全不歪斜
+ * - 支持右上角一键「预览」模式，扫到真码自动无缝切回 AR 盯码
  */
 (function () {
   'use strict';
@@ -16,9 +17,35 @@
     lostTimer: null,
     cameraReady: false,
     pendingStart: false,
+    started: false,
+    lastProj: { a: NaN, b: NaN },
 
     isActive: function () {
-      return this.previewMode || this.markerVisible;
+      return this.started && (this.previewMode || this.markerVisible);
+    },
+
+    syncProjectionInverse: function (camera) {
+      if (!camera || !camera.projectionMatrixInverse) return;
+      var m = camera.projectionMatrix.elements;
+      if (m[0] === this.lastProj.a && m[5] === this.lastProj.b) return;
+      this.lastProj.a = m[0];
+      this.lastProj.b = m[5];
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    },
+
+    worldToScreen: function (worldVec3) {
+      var camera = this.sceneEl && this.sceneEl.camera;
+      var canvas = this.sceneEl && this.sceneEl.renderer && this.sceneEl.renderer.domElement;
+      if (!camera || !canvas) return { x: 0, y: 0, visible: false };
+      this.syncProjectionInverse(camera);
+      camera.updateMatrixWorld(true);
+      var v = worldVec3.clone().project(camera);
+      var rect = canvas.getBoundingClientRect();
+      return {
+        x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+        y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+        visible: v.z >= -1 && v.z <= 1 && isFinite(v.x) && isFinite(v.y)
+      };
     },
 
     init: function () {
@@ -36,9 +63,6 @@
       this._bindStart();
       this._bindHudButtons();
 
-      if (/(?:^|[?&])cube=1(?:&|$)/.test(location.search)) {
-        this._setCubeVisible(true);
-      }
       if (/(?:^|[?&])preview=1(?:&|$)/.test(location.search)) {
         setTimeout(function () { self.setPreviewMode(true); }, 200);
       }
@@ -52,7 +76,7 @@
       var camEl = this.sceneEl.querySelector('[camera]');
       if (!this.previewAnchor && camEl) {
         this.previewAnchor = new THREE.Group();
-        this.previewAnchor.position.set(0, 0, -3.75);
+        this.previewAnchor.position.set(0, -0.05, -2.55);
         camEl.object3D.add(this.previewAnchor);
       }
 
@@ -88,37 +112,33 @@
       var btnPrev = document.getElementById('btn-preview');
       if (btnPrev) {
         btnPrev.addEventListener('click', function () {
-          window.ECHOES_AUDIO.init();
+          window.SABER_AUDIO.init();
+          self.started = true;
           self.setPreviewMode(!self.previewMode);
         });
       }
       var retLink = document.getElementById('reticle-preview');
       if (retLink) {
         retLink.addEventListener('click', function () {
-          window.ECHOES_AUDIO.init();
+          window.SABER_AUDIO.init();
+          self.started = true;
           self.setPreviewMode(true);
         });
       }
       var btnMute = document.getElementById('btn-mute');
       if (btnMute) {
         btnMute.addEventListener('click', function () {
-          var next = !window.ECHOES_AUDIO.muted;
-          window.ECHOES_AUDIO.setMuted(next);
+          var next = !window.SABER_AUDIO.muted;
+          window.SABER_AUDIO.setMuted(next);
           btnMute.classList.toggle('on', next);
-          btnMute.textContent = next ? '已静音' : '声音';
-        });
-      }
-      var btnCube = document.getElementById('btn-cube');
-      if (btnCube) {
-        btnCube.addEventListener('click', function () {
-          self._setCubeVisible(!self.cubeVisible);
+          btnMute.textContent = next ? '静音' : '声音';
         });
       }
       var startPreview = document.getElementById('start-preview-btn');
       if (startPreview) {
         startPreview.addEventListener('click', function () {
-          window.ECHOES_AUDIO.init();
-          window.ECHOES_AUDIO.playEcho(4, 0.55);
+          window.SABER_AUDIO.init();
+          self.started = true;
           var ov = document.getElementById('start-overlay');
           if (ov) ov.classList.add('hidden');
           self.setPreviewMode(true);
@@ -146,7 +166,7 @@
             self.markerVisible = false;
             self._syncHud();
           }
-        }, 650);
+        }, 700);
       };
       if (this.markerEl) {
         this.markerEl.addEventListener('markerFound', onFound);
@@ -157,24 +177,9 @@
     },
 
     _syncHud: function () {
-      var active = this.isActive();
+      var visible = this.previewMode || this.markerVisible;
       var ret = document.getElementById('scan-reticle');
-      if (ret) ret.classList.toggle('hidden', active);
-      var dot = document.getElementById('status-dot');
-      if (dot) dot.classList.toggle('active', active);
-      var txt = document.getElementById('status-text');
-      if (txt) {
-        if (this.previewMode) txt.textContent = '预览模式';
-        else txt.textContent = this.markerVisible ? '已锚定舞台' : '对准识别码';
-      }
-    },
-
-    _setCubeVisible: function (on) {
-      this.cubeVisible = !!on;
-      var cube = document.getElementById('debug-cube');
-      if (cube) cube.setAttribute('visible', this.cubeVisible);
-      var btn = document.getElementById('btn-cube');
-      if (btn) btn.classList.toggle('on', this.cubeVisible);
+      if (ret) ret.classList.toggle('hidden', visible);
     },
 
     _findVideo: function () {
@@ -213,7 +218,8 @@
       var gate = document.getElementById('tap-gate');
       if (gate) {
         gate.addEventListener('click', function () {
-          window.ECHOES_AUDIO.init();
+          window.SABER_AUDIO.init();
+          self.started = true;
           self._openCamera();
         });
       }
@@ -245,7 +251,7 @@
         this.setPreviewMode(true);
         return;
       }
-      // 严格使用 640x480 (4:3)，与 AR.js camera_para.dat 标定参数完全一致，避免 PnP 姿态倾斜
+      // 严格 640x480 (4:3) 匹配 AR.js camera_para.dat
       navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false
@@ -290,10 +296,11 @@
       if (!btn) return;
       btn.addEventListener('click', function () {
         if (btn.disabled) return;
-        window.ECHOES_AUDIO.init();
-        window.ECHOES_AUDIO.playEcho(4, 0.5);
+        window.SABER_AUDIO.init();
+        window.SABER_AUDIO.playWhoosh();
+        self.started = true;
         btn.disabled = true;
-        btn.textContent = '正在启动镜头';
+        btn.textContent = '启动 AR 光剑…';
         self.pendingStart = true;
 
         var v = self._findVideo();
@@ -318,7 +325,7 @@
     }
   };
 
-  window.ECHOES_AR = ar;
+  window.SABER_AR = ar;
 
   (function boot() {
     var scene = document.querySelector('a-scene');

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>时光织音 · ECHOES — 生命之歌</title>
+<title>AR 光剑切音块 · BEAT SABER AR</title>
 <script>
 (function () {
   var path = location.pathname;
@@ -18,13 +18,12 @@
   document.head.appendChild(base);
 })();
 </script>
-<link rel="stylesheet" href="css/echoes.css?v=2">
+<link rel="stylesheet" href="css/saber.css?v=1">
 <script src="aframe.min.js"></script>
 <script src="aframe-ar.js"></script>
-<script src="js/tank-cube.js?v=27"></script>
-<script src="js/echoes-audio.js?v=1"></script>
-<script src="js/echoes-ar.js?v=2"></script>
-<script src="js/echoes-scene.js?v=1"></script>
+<script src="js/saber-audio.js?v=1"></script>
+<script src="js/saber-ar.js?v=1"></script>
+<script src="js/saber-game.js?v=1"></script>
 </head>
 <body>
 
@@ -33,25 +32,38 @@
          vr-mode-ui="enabled: false;"
          arjs="debugUIEnabled: false; cameraParametersUrl: assets/arjs/camera_para.dat;">
 
-  <!-- 严格对齐官方 cubemap.html：使用默认 minConfidence=0.6、patternRatio=0.5、不叠加冻结平滑 -->
+  <a-entity light="type: ambient; color: #ffffff; intensity: 0.95"></a-entity>
+  <a-entity light="type: directional; color: #e0f7ff; intensity: 0.9" position="1 2 2"></a-entity>
+
+  <!-- 严格对齐官方 cubemap.html 稳锚参数 -->
   <a-marker id="ar-marker" type="pattern" url="assets/patterns/pattern-concert-note.patt" emitevents="true">
-    <a-box id="debug-cube" visible="false" position="0 0.5 0" tank-cube="base: assets/cube-faces/; opacity: 0.85"></a-box>
-    <a-entity id="stage-root" rotation="-90 0 0" position="0 0.55 0" scale="1.2 1.2 1.2">
-      <a-entity echoes-constellation></a-entity>
+    <a-entity id="stage-root" rotation="-90 0 0" position="0 0.5 0" scale="1.05 1.05 1.05">
+      <a-entity ar-beat-saber></a-entity>
     </a-entity>
   </a-marker>
 
   <a-entity camera></a-entity>
 </a-scene>
 
+<canvas id="saber-canvas"></canvas>
+<div id="fx-layer"></div>
+
+<div class="song-progress"><div id="song-progress-fill" class="song-progress-fill"></div></div>
+
 <div id="ui">
   <div class="hud-top">
-    <div class="status-chip">
-      <span id="status-dot" class="status-dot"></span>
-      <span id="status-text">对准识别码</span>
+    <div class="hud-stats">
+      <div class="stat-box">
+        <span class="stat-label">SCORE</span>
+        <span class="stat-val cyan" id="val-score">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">COMBO</span>
+        <span class="stat-val pink" id="val-combo">0</span>
+      </div>
     </div>
     <div class="hud-actions">
-      <button type="button" class="ghost-btn" id="btn-cube">Cube</button>
+      <button type="button" class="ghost-btn" id="btn-restart">重开</button>
       <button type="button" class="ghost-btn" id="btn-mute">声音</button>
       <button type="button" class="ghost-btn" id="btn-preview">预览</button>
     </div>
@@ -62,22 +74,15 @@
     <span class="reticle-corner rc-tr"></span>
     <span class="reticle-corner rc-bl"></span>
     <span class="reticle-corner rc-br"></span>
-    <div class="reticle-text">对准舞台识别码</div>
-    <div class="reticle-preview-link" id="reticle-preview">无码预览</div>
+    <div class="reticle-text">对准舞台识别码启动光剑跑道</div>
+    <div class="reticle-preview-link" id="reticle-preview">无码预览试玩</div>
   </div>
 
   <div class="hud-bottom">
-    <div id="whisper-hint" class="whisper-hint">轻触空间落子成弦 · 节点按节拍循环织音</div>
-    <div class="dock-row">
-      <div class="mode-bar">
-        <button type="button" class="mode-tab active" data-mode="dawn">晨曦</button>
-        <button type="button" class="mode-tab" data-mode="nocturne">午夜</button>
-        <button type="button" class="mode-tab" data-mode="cosmos">星海</button>
-      </div>
-      <div class="mode-bar">
-        <button type="button" class="mode-tab" id="btn-demo">示范</button>
-        <button type="button" class="mode-tab" id="btn-clear">清空</button>
-      </div>
+    <div id="play-hint" class="play-hint">按方块箭头方向滑动屏幕劈开音块 · 圆点方块任意方向可切</div>
+    <div class="mode-bar">
+      <button type="button" class="mode-tab active" data-speed="normal">标准 118 BPM</button>
+      <button type="button" class="mode-tab" data-speed="fast">超频 132 BPM</button>
     </div>
   </div>
 
@@ -85,33 +90,39 @@
     <div class="start-kicker">生命之歌 · AI 交互音乐会 — 第二章</div>
 
     <div class="start-center">
-      <div class="echo-emblem" aria-hidden="true">
-        <svg viewBox="0 0 100 100">
-          <circle class="emblem-ring" cx="50" cy="50" r="44" stroke-dasharray="3 4"/>
-          <circle class="emblem-ring" cx="50" cy="50" r="28"/>
-          <polygon class="emblem-lines" points="26,64 46,24 76,48 52,76"/>
-          <circle class="emblem-node" cx="26" cy="64" r="2.6"/>
-          <circle class="emblem-node" cx="46" cy="24" r="2.6"/>
-          <circle class="emblem-node" cx="76" cy="48" r="2.6"/>
-          <circle class="emblem-node" cx="52" cy="76" r="2.6"/>
-        </svg>
+      <div class="saber-logo" aria-hidden="true">
+        <div class="cube-icon cube-pink">▼</div>
+        <div class="cube-icon cube-cyan">▲</div>
       </div>
-      <h1 class="start-title">时光织音</h1>
-      <div class="start-en">ECHOES · SPATIAL STRING SEQUENCER</div>
-      <p class="start-desc">对准舞台识别码，在空间中轻点落下回声光点。光弦相连成星图，随时间循环交织出属于你的极简乐句。</p>
+      <h1 class="start-title">AR 光剑切音块</h1>
+      <div class="start-en">BEAT SABER · AR EDITION</div>
+      <p class="start-desc">对准舞台识别码展开 3D 霓虹跑道，随电子节拍按箭头方向划屏挥剑，将迎面飞来的音块一刀两断。</p>
     </div>
 
     <div class="start-footer">
-      <button id="start-ar-btn" type="button">进入 AR 体验</button>
+      <button id="start-ar-btn" type="button">开启 AR 光剑</button>
       <div class="start-links">
-        <button type="button" id="start-preview-btn">免码预览</button>
+        <button type="button" id="start-preview-btn">免码试玩</button>
         <a href="marker.html">识别码</a>
       </div>
     </div>
   </div>
 
+  <div id="result-modal">
+    <div class="result-card">
+      <div class="result-grade" id="res-grade">S</div>
+      <div class="result-title">STAGE CLEAR</div>
+      <div class="result-grid">
+        <div class="result-cell"><small>SCORE</small><b id="res-score">0</b></div>
+        <div class="result-cell"><small>MAX COMBO</small><b id="res-combo">0</b></div>
+        <div class="result-cell"><small>ACCURACY</small><b id="res-acc">100%</b></div>
+      </div>
+      <button type="button" id="btn-replay">再来一局</button>
+    </div>
+  </div>
+
   <div id="tap-gate">
-    <div class="pill">轻触开启摄像头</div>
+    <div class="pill">点击开启摄像头</div>
     <div class="note">仅使用相机进行 AR 空间定位</div>
   </div>
   <div id="ar-error"></div>
