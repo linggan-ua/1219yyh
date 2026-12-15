@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>宇宙八音盒 · 16 拍星环共创大屏</title>
+<title>拨动时光的琴弦 · 舞台大屏物理合奏</title>
 <link rel="stylesheet" href="css/tree.css?v=2">
 <script src="js/tree-net.js?v=2"></script>
-<script src="js/tree-audio.js?v=2"></script>
+<script src="js/string-audio.js?v=2"></script>
 </head>
 <body>
 
@@ -15,13 +15,18 @@
 <div class="stage-hud">
   <div class="stage-top">
     <div class="stage-brand">
-      <span class="stage-kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2 · 拨动时光的琴弦</span>
-      <div class="stage-title">宇宙八音盒 · 16 拍星环共创</div>
-      <div class="ring-legend">
-        <span class="legend-item"><span class="legend-dot" style="background:#ffd479;color:#ffd479"></span>内圈 · 低音贝斯</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#a78bfa;color:#a78bfa"></span>二圈 · 交响弦乐</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#3bf0ff;color:#3bf0ff"></span>三圈 · 水晶钢琴</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#ff4fa3;color:#ff4fa3"></span>外圈 · 星光风铃</span>
+      <span class="stage-kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2</span>
+      <div class="stage-title">拨动时光的琴弦 · STRINGS OF TIME</div>
+    </div>
+
+    <div class="wake-panel" style="flex:0 1 380px;">
+      <div class="wake-row" style="margin-bottom:4px;">
+        <span class="wake-phase" id="scale-label">D大调 · 星海晨光</span>
+        <span class="wake-pct" style="font-size:18px;">共鸣 <b id="hit-total">0</b></span>
+      </div>
+      <div class="wake-milestones" style="margin-top:2px;">
+        <span>短弦=高音 · 长弦=低音</span>
+        <span>最高连锁 <b id="max-chain" style="color:#ffd479;">0</b> 连弹</span>
       </div>
     </div>
 
@@ -30,23 +35,12 @@
         <span class="live-dot" id="net-dot"></span>
         <span id="net-text">连接中…</span>
         <span>·</span>
-        <span>共创者 <b id="online-count">0</b></span>
-        <span>·</span>
-        <span>星石 <b id="gem-count">0</b></span>
+        <span>琴弦 <b id="online-count">0</b></span>
       </div>
-
-      <div class="ctrl-row">
-        <button type="button" class="ctrl-btn gold on" data-scale="canon">星海卡农</button>
-        <button type="button" class="ctrl-btn gold" data-scale="dawn">晨曦颂</button>
-        <button type="button" class="ctrl-btn gold" data-scale="nebula">深空秘境</button>
-      </div>
-
-      <div class="ctrl-row">
-        <button type="button" class="ctrl-btn" data-bpm="96">96 舒缓</button>
-        <button type="button" class="ctrl-btn on" data-bpm="112">112 标准</button>
-        <button type="button" class="ctrl-btn" data-bpm="128">128 跃动</button>
-        <button type="button" class="ctrl-btn" id="btn-sim">模拟观众共创</button>
-        <button type="button" class="ctrl-btn" id="btn-clear">清空星环</button>
+      <div class="ctrl-bar">
+        <button type="button" class="ctrl-btn" id="btn-demo">AI 示范弦</button>
+        <button type="button" class="ctrl-btn" id="btn-rate">落星: 标准</button>
+        <button type="button" class="ctrl-btn" id="btn-scale">切换调式</button>
         <button type="button" class="ctrl-btn" id="btn-qr">隐藏码</button>
         <button type="button" class="ctrl-btn" id="btn-mute">音响</button>
       </div>
@@ -54,28 +48,24 @@
   </div>
 </div>
 
-<!-- 右下角扫码加入卡片 -->
+<!-- 右下角扫码加入卡片（点击可放大/还原） -->
 <div class="qr-card" id="qr-card" title="点击放大/还原二维码">
-  <div class="qr-box"><img id="qr-img" alt="扫码共创"></div>
-  <div class="qr-label">扫码嵌入你的星光宝石</div>
-  <div class="qr-sub" id="room-label">ROOM: 1219（点此放大）</div>
+  <div class="qr-box"><img id="qr-img" alt="扫码加入"></div>
+  <div class="qr-label">扫码操控你的舞台琴弦</div>
+  <div class="qr-sub" id="room-label">ROOM: 1219</div>
 </div>
 
-<!-- 舞台大屏解锁音频遮罩 -->
+<!-- 舞台开场解锁音频遮罩 -->
 <div class="stage-start-mask" id="stage-mask">
-  <div class="stage-kicker">STAGE DISPLAY · 16-STEP COSMIC MUSIC BOX</div>
-  <h1>宇宙八音盒 · 全场共谱星环</h1>
-  <p>开场时星环静谧无声。观众扫码后，在手机星环的 16 拍 × 4 圈乐器环上嵌入并拖拽属于自己的星光宝石；大屏金色指针每扫过一颗宝石，舞台音响立刻奏响对应乐器与和声音符，观众手机同步震动并发出清澈回声。一首完整的曲子由全场实时共创生长而成。</p>
-  <button type="button" class="primary-cta" id="btn-stage-start">开启宇宙星环与主音响</button>
+  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏物理合奏端</div>
+  <h1>拨动时光的琴弦 · 全场物理接力</h1>
+  <p>舞台顶部按节拍落下发光星尘球。观众扫码后将在大屏上拥有一根专属发光琴弦，通过手机拖动位置、旋转角度、拉长缩短改变音高——星尘球撞上哪位观众的弦，大屏与该观众手机同步奏响真实乐音，并弹向下一根弦完成全场接力！</p>
+  <button type="button" class="primary-cta" id="btn-stage-start">开启舞台大屏与主音响</button>
 </div>
 
 <script>
 (function () {
   'use strict';
-
-  var RINGS = window.ORBIT_AUDIO.RINGS;
-  var SCALES = window.ORBIT_AUDIO.SCALES;
-  var stageSynth = window.ORBIT_AUDIO.createStageSynth();
 
   var params = new URLSearchParams(location.search);
   var room = params.get('room') || '1219';
@@ -85,29 +75,25 @@
   document.getElementById('qr-img').src =
     'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=6&data=' + encodeURIComponent(phoneUrl);
 
-  // ==================== 音乐状态 ====================
-  var scaleKey = 'canon';
-  var bpm = 112;
-  var started = false;
-  var stepFloat = 0;       // 0.0 .. 16.0 连续旋转相位
-  var currentStep = -1;
-  var corePulse = 0;
-
-  // 所有观众状态：users[uid] = { uid, tag, color, gems: [{step, ring}], lastSeen }
-  var users = Object.create(null);
-  var hostGems = []; // 大屏端鼠标直接点击示范放置的宝石
-
-  // 视觉粒子特效
-  var stars = [];
-  var ripples = [];
-  var beams = [];
-  var cellFlash = []; // 16 x 4 格发光衰减
-  for (var s0 = 0; s0 < 16; s0++) cellFlash.push([0, 0, 0, 0]);
-
+  var audio = window.STRING_AUDIO.createStageAudio();
   var canvas = document.getElementById('stage-canvas');
   var ctx = canvas.getContext('2d');
   var W = 1280, H = 720, DPR = 1;
-  var CX = 640, CY = 360, INNER_R = 80, RING_W = 54, OUTER_R = 296;
+
+  var stars = [];
+  function buildStars() {
+    stars = [];
+    for (var i = 0; i < 110; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 0.6 + Math.random() * 1.6,
+        a: 0.18 + Math.random() * 0.55,
+        sp: 0.5 + Math.random() * 1.6,
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+  }
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -116,99 +102,122 @@
     canvas.width = Math.floor(W * DPR);
     canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-
-    CX = W * 0.5;
-    CY = H * 0.53;
-    var maxR = Math.min(W * 0.40, H * 0.40);
-    INNER_R = maxR * 0.27;
-    RING_W = (maxR - INNER_R) / 4;
-    OUTER_R = INNER_R + RING_W * 4;
-
-    stars = [];
-    for (var i = 0; i < 130; i++) {
-      stars.push({
-        x: Math.random() * W, y: Math.random() * H,
-        r: 0.6 + Math.random() * 1.6, a: 0.18 + Math.random() * 0.6,
-        sp: 0.5 + Math.random() * 1.6, ph: Math.random() * Math.PI * 2
-      });
-    }
+    buildStars();
   }
   resize();
   window.addEventListener('resize', resize);
 
-  /** 汇总当前星环上 16x4 每个格子的宝石列表 */
-  function buildGrid() {
-    var grid = [];
-    for (var s = 0; s < 16; s++) grid.push([[], [], [], []]);
+  // ==================== 状态与物理对象 ====================
+  var SCALE_KEYS = ['bright', 'dream', 'night'];
+  var scaleIdx = 0;
+  var scaleKey = 'bright';
+
+  var RATES = [
+    { name: '舒缓', interval: 1.45 },
+    { name: '标准', interval: 0.88 },
+    { name: '密集', interval: 0.48 }
+  ];
+  var rateIdx = 1;
+  var spawnAccum = 0;
+  var emitterIdx = 0;
+
+  var EMITTERS = [0.28, 0.50, 0.72]; // 顶部三个星尘落球口
+  var emitterGlow = [0, 0, 0];
+
+  var strings = Object.create(null); // uid -> 琴弦状态对象
+  var orbs = [];                     // 下落并弹跳的节拍星尘球
+  var ripples = [];
+  var sparks = [];
+  var floatNotes = [];
+
+  var hitTotal = 0;
+  var maxChain = 0;
+  var demoOn = false;
+  var started = false;
+
+  // 归一化弦长 [0..1] 转像素长度（自适应屏幕）
+  function lenNormToPx(lenNorm) {
+    var base = Math.min(W, H);
+    return base * (0.11 + Math.max(0, Math.min(1, lenNorm)) * 0.17);
+  }
+
+  function upsertString(data, isDemo) {
+    var uid = data.uid;
     var now = Date.now();
-    var totalGems = 0;
-    var activeUsers = 0;
+    var tx = Math.max(0.08, Math.min(0.92, data.x != null ? data.x : 0.5));
+    var ty = Math.max(0.20, Math.min(0.86, data.y != null ? data.y : 0.55));
+    var tang = typeof data.angle === 'number' ? data.angle : 0;
+    var tlen = Math.max(0, Math.min(1, data.lenNorm != null ? data.lenNorm : 0.45));
 
-    var ks = Object.keys(users);
+    if (!strings[uid]) {
+      strings[uid] = {
+        uid: uid,
+        tag: data.tag || '#01',
+        color: data.color || '#3bf0ff',
+        inst: data.inst || 'harp',
+        isDemo: !!isDemo,
+        x: tx, y: ty, angle: tang, lenNorm: tlen,
+        tx: tx, ty: ty, tangle: tang, tlenNorm: tlen,
+        vibAmp: 0, vibPhase: 0, glow: 0.5,
+        hits: 0,
+        lastSeen: now
+      };
+    } else {
+      var s = strings[uid];
+      s.tx = tx; s.ty = ty; s.tangle = tang; s.tlenNorm = tlen;
+      if (data.tag) s.tag = data.tag;
+      if (data.color) s.color = data.color;
+      if (data.inst) s.inst = data.inst;
+      s.lastSeen = now;
+    }
+  }
+
+  /** 生成 6 根优雅阶梯排布的 AI 示范琴弦（方便单人彩排试听连锁弹奏效果） */
+  function toggleDemoStrings(forceOn) {
+    demoOn = (typeof forceOn === 'boolean') ? forceOn : !demoOn;
+    var btn = document.getElementById('btn-demo');
+    btn.classList.toggle('on', demoOn);
+    btn.textContent = demoOn ? '清除示范弦' : 'AI 示范弦';
+
+    var ks = Object.keys(strings);
     for (var i = 0; i < ks.length; i++) {
-      var u = users[ks[i]];
-      if (now - u.lastSeen > 120000) { delete users[ks[i]]; continue; }
-      activeUsers++;
-      for (var g = 0; g < u.gems.length; g++) {
-        var gm = u.gems[g];
-        if (gm.step >= 0 && gm.step < 16 && gm.ring >= 0 && gm.ring < 4) {
-          grid[gm.step][gm.ring].push({ tag: u.tag, color: u.color, uid: u.uid });
-          totalGems++;
-        }
-      }
+      if (strings[ks[i]].isDemo) delete strings[ks[i]];
     }
-    for (var h = 0; h < hostGems.length; h++) {
-      var hg = hostGems[h];
-      grid[hg.step][hg.ring].push({ tag: 'STAGE', color: RINGS[hg.ring].color, uid: 'host' });
-      totalGems++;
+    if (demoOn) {
+      var presets = [
+        { uid: 'demo_1', tag: 'AI-1', color: '#3bf0ff', x: 0.28, y: 0.36, angle: 0.34, lenNorm: 0.15, inst: 'celesta' },
+        { uid: 'demo_2', tag: 'AI-2', color: '#ff4fa3', x: 0.44, y: 0.52, angle: -0.28, lenNorm: 0.42, inst: 'harp' },
+        { uid: 'demo_3', tag: 'AI-3', color: '#ffd479', x: 0.50, y: 0.34, angle: 0.24, lenNorm: 0.26, inst: 'piano' },
+        { uid: 'demo_4', tag: 'AI-4', color: '#a78bfa', x: 0.65, y: 0.50, angle: -0.36, lenNorm: 0.58, inst: 'harp' },
+        { uid: 'demo_5', tag: 'AI-5', color: '#34f5c5', x: 0.34, y: 0.70, angle: 0.22, lenNorm: 0.78, inst: 'piano' },
+        { uid: 'demo_6', tag: 'AI-6', color: '#ff8b5e', x: 0.58, y: 0.72, angle: -0.26, lenNorm: 0.90, inst: 'harp' }
+      ];
+      for (var p = 0; p < presets.length; p++) upsertString(presets[p], true);
     }
-
-    document.getElementById('online-count').textContent = String(activeUsers);
-    document.getElementById('gem-count').textContent = String(totalGems);
-    return grid;
   }
 
-  function cellCenter(step, ring) {
-    var ang = -Math.PI / 2 + ((step + 0.5) / 16) * Math.PI * 2;
-    var rad = INNER_R + (ring + 0.5) * RING_W;
-    return { x: CX + Math.cos(ang) * rad, y: CY + Math.sin(ang) * rad, ang: ang, rad: rad };
-  }
+  function spawnOrb() {
+    if (orbs.length > 32) return;
+    var ei = emitterIdx % EMITTERS.length;
+    emitterIdx++;
+    emitterGlow[ei] = 1.0;
 
-  /** 触发某一拍的实时演奏（完全由星环上的宝石决定！） */
-  function triggerStep(step) {
-    var grid = buildGrid();
-    var stepSec = (60 / bpm) * 0.5; // 每拍为半拍八分律动，16 拍一圈 = 约 4.2s（112 BPM）
-    var anyPlayed = false;
-
-    stageSynth.playHeartbeat(step % 4 === 0);
-
-    for (var r = 0; r < 4; r++) {
-      var list = grid[step][r];
-      if (list.length > 0) {
-        anyPlayed = true;
-        stageSynth.playRingVoice(scaleKey, step, r, list.length, stepSec);
-        cellFlash[step][r] = 1.0;
-
-        var pos = cellCenter(step, r);
-        var col = RINGS[r].color;
-        ripples.push({ x: pos.x, y: pos.y, r: 8, maxR: 44 + list.length * 10, color: col, a: 0.95 });
-        beams.push({ ang: pos.ang, r1: INNER_R * 0.45, r2: pos.rad, color: col, a: 0.85 });
-      }
-    }
-
-    if (anyPlayed) corePulse = 1.0;
-
-    // 广播同步时钟给全场手机（手机收到后立刻在对应拍触发自己的星石回声与震动！）
-    net.publish('clock', {
-      step: step,
-      bpm: bpm,
-      scale: scaleKey,
-      scaleName: SCALES[scaleKey].name,
-      totalGems: parseInt(document.getElementById('gem-count').textContent || '0', 10)
+    var ex = EMITTERS[ei] * W + (Math.random() - 0.5) * 28;
+    var ey = H * 0.11;
+    orbs.push({
+      x: ex, y: ey,
+      vx: (Math.random() - 0.5) * 42,
+      vy: 75 + Math.random() * 25,
+      r: 8.5,
+      color: '#e8f7ff',
+      chain: 0,
+      lastHitId: null,
+      cooldown: 0,
+      trail: []
     });
   }
 
-  // ==================== 实时联动通信 ====================
+  // ==================== 实时网络通信 ====================
   var netDot = document.getElementById('net-dot');
   var netText = document.getElementById('net-text');
 
@@ -217,123 +226,71 @@
     role: 'stage',
     onStatus: function (st) {
       netDot.classList.toggle('online', st === 'online');
-      netText.textContent = st === 'online' ? '星环在线' : (st === 'connecting' ? '连接中…' : '重连中…');
+      netText.textContent = st === 'online' ? '大屏在线' : (st === 'connecting' ? '连接通道…' : '重连中…');
     },
     onMessage: function (topic, data) {
-      if (!data || !data.uid) return;
-      if (topic === 'sync_gems') {
-        var cleanGems = Array.isArray(data.gems) ? data.gems.slice(0, 4) : [];
-        users[data.uid] = {
-          uid: data.uid,
-          tag: data.tag || '#01',
-          color: data.color || '#3bf0ff',
-          gems: cleanGems,
-          lastSeen: Date.now()
-        };
-        // 新放宝石立刻闪一下入场涟漪，让观众抬头秒见反馈！
-        if (data.lastPlaced) {
-          var lp = data.lastPlaced;
-          var pos = cellCenter(lp.step, lp.ring);
-          ripples.push({ x: pos.x, y: pos.y, r: 4, maxR: 38, color: data.color || '#fff', a: 0.9 });
-          cellFlash[lp.step][lp.ring] = Math.max(cellFlash[lp.step][lp.ring], 0.75);
-        }
-        buildGrid();
+      if (!data) return;
+      if (topic === 'string' && data.uid) {
+        upsertString(data, false);
+      } else if (topic === 'leave' && data.uid) {
+        delete strings[data.uid];
       }
     }
   });
-  net.subscribe('sync_gems');
+  net.subscribe('string');
+  net.subscribe('leave');
   net.connect();
 
-  // ==================== 交互与导播控制 ====================
+  // 每 1.2 秒向全场观众广播当前调式与在线统计
+  setInterval(function () {
+    var now = Date.now();
+    var ks = Object.keys(strings);
+    var realCount = 0;
+    for (var i = 0; i < ks.length; i++) {
+      var s = strings[ks[i]];
+      if (!s.isDemo && now - s.lastSeen > 90000) {
+        delete strings[ks[i]];
+      } else {
+        realCount++;
+      }
+    }
+    document.getElementById('online-count').textContent = String(realCount);
+
+    net.publish('meta', {
+      scale: scaleKey,
+      scaleName: window.STRING_AUDIO.SCALES[scaleKey].name,
+      online: realCount,
+      hitTotal: hitTotal
+    });
+  }, 1200);
+
+  // ==================== 导播按钮与交互 ====================
   document.getElementById('btn-stage-start').addEventListener('click', function () {
-    stageSynth.init();
     started = true;
+    audio.start();
     document.getElementById('stage-mask').classList.add('hidden');
+    // 若还没有真实观众连入，自动先亮起 6 根 AI 示范弦让舞台立刻动起来
+    if (Object.keys(strings).length === 0) toggleDemoStrings(true);
+    spawnOrb();
   });
 
-  // 大屏端鼠标直接点击星环格子可现场示范放置/取消宝石
-  canvas.addEventListener('pointerdown', function (ev) {
-    stageSynth.init();
+  document.getElementById('btn-demo').addEventListener('click', function () {
     started = true;
-    var dx = ev.clientX - CX;
-    var dy = ev.clientY - CY;
-    var dist = Math.hypot(dx, dy);
-    if (dist < INNER_R || dist > OUTER_R) return;
-    var ring = Math.min(3, Math.floor((dist - INNER_R) / RING_W));
-    var ang = Math.atan2(dy, dx) + Math.PI / 2;
-    if (ang < 0) ang += Math.PI * 2;
-    var step = Math.floor((ang / (Math.PI * 2)) * 16) % 16;
-
-    var idx = hostGems.findIndex(function (g) { return g.step === step && g.ring === ring; });
-    if (idx >= 0) {
-      hostGems.splice(idx, 1);
-    } else {
-      hostGems.push({ step: step, ring: ring });
-      var pos = cellCenter(step, ring);
-      ripples.push({ x: pos.x, y: pos.y, r: 4, maxR: 40, color: RINGS[ring].color, a: 0.9 });
-    }
-    buildGrid();
+    audio.start();
+    toggleDemoStrings();
   });
 
-  // 调式切换
-  var scaleBtns = document.querySelectorAll('[data-scale]');
-  scaleBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      scaleKey = btn.getAttribute('data-scale');
-      scaleBtns.forEach(function (b) { b.classList.toggle('on', b === btn); });
-    });
+  var btnRate = document.getElementById('btn-rate');
+  btnRate.addEventListener('click', function () {
+    rateIdx = (rateIdx + 1) % RATES.length;
+    btnRate.textContent = '落星: ' + RATES[rateIdx].name;
   });
 
-  // 速度切换
-  var bpmBtns = document.querySelectorAll('[data-bpm]');
-  bpmBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      bpm = parseInt(btn.getAttribute('data-bpm'), 10);
-      bpmBtns.forEach(function (b) { b.classList.toggle('on', b === btn); });
-    });
-  });
-
-  // 模拟观众共创（一键演示一首交响曲从零开始生长的震撼效果！）
-  var simOn = false;
-  var simTimer = null;
-  var btnSim = document.getElementById('btn-sim');
-  btnSim.addEventListener('click', function () {
-    stageSynth.init();
-    started = true;
-    simOn = !simOn;
-    btnSim.classList.toggle('on', simOn);
-    btnSim.textContent = simOn ? '停止模拟' : '模拟观众共创';
-    if (simOn) {
-      var palette = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
-      var simStep = 0;
-      simTimer = setInterval(function () {
-        simStep++;
-        var id = 'sim_' + ((simStep % 14) + 1);
-        var tag = '#' + String((simStep % 14) + 1).padStart(2, '0');
-        var col = palette[simStep % palette.length];
-        // 有音乐性地陆续填入贝斯(0,4,8,12)、弦乐、钢琴、风铃
-        var preferredSteps = [0, 2, 4, 6, 8, 10, 12, 14, 3, 7, 11, 15];
-        var ring = simStep <= 4 ? 0 : (simStep <= 8 ? 1 : (simStep <= 13 ? 2 : 3));
-        var st = ring === 0 ? [0, 4, 8, 12][simStep % 4] : preferredSteps[Math.floor(Math.random() * preferredSteps.length)];
-        var existing = users[id] ? users[id].gems : [];
-        if (existing.length >= 2) existing.shift();
-        existing.push({ step: st, ring: ring });
-        users[id] = { uid: id, tag: tag, color: col, gems: existing, lastSeen: Date.now() };
-        var pos = cellCenter(st, ring);
-        ripples.push({ x: pos.x, y: pos.y, r: 4, maxR: 36, color: col, a: 0.85 });
-        buildGrid();
-      }, 650);
-    } else if (simTimer) {
-      clearInterval(simTimer);
-      simTimer = null;
-    }
-  });
-
-  document.getElementById('btn-clear').addEventListener('click', function () {
-    users = Object.create(null);
-    hostGems = [];
-    net.publish('clear_all', {});
-    buildGrid();
+  document.getElementById('btn-scale').addEventListener('click', function () {
+    scaleIdx = (scaleIdx + 1) % SCALE_KEYS.length;
+    scaleKey = SCALE_KEYS[scaleIdx];
+    audio.setScale(scaleKey);
+    document.getElementById('scale-label').textContent = window.STRING_AUDIO.SCALES[scaleKey].name;
   });
 
   var qrCard = document.getElementById('qr-card');
@@ -346,191 +303,335 @@
 
   var btnMute = document.getElementById('btn-mute');
   btnMute.addEventListener('click', function () {
-    var next = !stageSynth.isMuted();
-    stageSynth.setMuted(next);
+    var next = !audio.isMuted();
+    audio.setMuted(next);
     btnMute.classList.toggle('on', next);
     btnMute.textContent = next ? '已静音' : '音响';
   });
 
-  // ==================== 60fps 宇宙星环主渲染 ====================
-  var lastTs = performance.now();
+  // 大屏点击空白处也能即时投下一颗星尘球
+  canvas.addEventListener('pointerdown', function (ev) {
+    if (!started) return;
+    audio.start();
+    orbs.push({
+      x: ev.clientX, y: Math.min(ev.clientY, H * 0.45),
+      vx: (Math.random() - 0.5) * 40,
+      vy: 60, r: 8.5, color: '#e8f7ff',
+      chain: 0, lastHitId: null, cooldown: 0, trail: []
+    });
+  });
 
+  // ==================== 几何与物理碰撞辅助 ====================
+  function closestPointOnSegment(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var l2 = dx * dx + dy * dy;
+    var t = l2 > 0 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2)) : 0;
+    var cx = x1 + t * dx, cy = y1 + t * dy;
+    return { x: cx, y: cy, dist: Math.hypot(px - cx, py - cy), t: t };
+  }
+
+  function handleCollision(orb, s, hitPt, segDx, segDy) {
+    var segLen = Math.hypot(segDx, segDy) || 1;
+    var nx = -segDy / segLen;
+    var ny = segDx / segLen;
+
+    // 确保法向量朝向球来的那一侧
+    var toOrbX = orb.x - hitPt.x;
+    var toOrbY = orb.y - hitPt.y;
+    if (toOrbX * nx + toOrbY * ny < 0) {
+      nx = -nx; ny = -ny;
+    }
+
+    // 速度反射 + 适度弹性提速，让球漂亮地飞向下一根观众琴弦
+    var vn = orb.vx * nx + orb.vy * ny;
+    if (vn < 0) {
+      var restitution = 0.94;
+      orb.vx = orb.vx - (1 + restitution) * vn * nx;
+      orb.vy = orb.vy - (1 + restitution) * vn * ny;
+    }
+    var spd = Math.hypot(orb.vx, orb.vy);
+    if (spd < 280) {
+      var scaleUp = 280 / Math.max(1, spd);
+      orb.vx *= scaleUp;
+      orb.vy *= scaleUp;
+    } else if (spd > 760) {
+      var scaleDown = 760 / spd;
+      orb.vx *= scaleDown;
+      orb.vy *= scaleDown;
+    }
+
+    // 推离琴弦表面防止粘连
+    orb.x = hitPt.x + nx * (orb.r + 3);
+    orb.y = hitPt.y + ny * (orb.r + 3);
+    orb.lastHitId = s.uid;
+    orb.cooldown = 0.095;
+    orb.chain++;
+    orb.color = s.color;
+
+    if (orb.chain > maxChain) {
+      maxChain = orb.chain;
+      document.getElementById('max-chain').textContent = String(maxChain);
+    }
+    hitTotal++;
+    document.getElementById('hit-total').textContent = String(hitTotal);
+
+    // 触发琴弦弹震与发声
+    s.vibAmp = Math.min(24, 14 + spd * 0.015);
+    s.vibPhase = 0;
+    s.glow = 1.0;
+    s.hits++;
+
+    var midi = window.STRING_AUDIO.lengthToMidi(s.lenNorm, scaleKey);
+    var noteName = window.STRING_AUDIO.midiToName(midi);
+    var vel = Math.min(1.0, 0.45 + spd / 950);
+
+    // 1. 大屏音响实时演奏
+    audio.playCollision(midi, s.inst, vel, orb.chain);
+
+    // 2. 若是真实观众的琴弦，毫秒级通知该观众手机同步发声 + 震动 + 弹震！
+    if (!s.isDemo) {
+      net.publish('hit', {
+        uid: s.uid,
+        midi: midi,
+        noteName: noteName,
+        inst: s.inst,
+        vel: Number(vel.toFixed(2)),
+        combo: orb.chain
+      });
+    }
+
+    // 3. 视觉涟漪、漂浮音名与星尘火花
+    ripples.push({ x: hitPt.x, y: hitPt.y, r: 8, maxR: 52 + orb.chain * 12, color: s.color, a: 0.95 });
+    floatNotes.push({ x: hitPt.x, y: hitPt.y - 12, text: noteName, color: s.color, life: 0, maxLife: 0.95 });
+    for (var k = 0; k < 10; k++) {
+      if (sparks.length > 220) break;
+      var ang = Math.random() * Math.PI * 2;
+      var sp = 50 + Math.random() * 140;
+      sparks.push({
+        x: hitPt.x, y: hitPt.y,
+        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+        r: 1.6 + Math.random() * 2.4,
+        color: k % 3 === 0 ? '#ffffff' : s.color,
+        life: 0, maxLife: 0.45 + Math.random() * 0.35
+      });
+    }
+  }
+
+  // ==================== 60fps 主物理与渲染循环 ====================
+  var lastTs = performance.now();
   function frame(ts) {
     requestAnimationFrame(frame);
-    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    var dt = Math.min(0.04, (ts - lastTs) / 1000);
     lastTs = ts;
     var tSec = ts * 0.001;
 
-    // 推进 16 拍旋转扫描指针（每秒步数 = bpm / 30，即每 16 拍 = 4 小节）
+    // 1. 按节拍从顶部星口落下节拍星尘球
     if (started) {
-      var stepsPerSec = bpm / 30;
-      stepFloat = (stepFloat + dt * stepsPerSec) % 16;
-      var sIdx = Math.floor(stepFloat);
-      if (sIdx !== currentStep) {
-        currentStep = sIdx;
-        triggerStep(currentStep);
+      spawnAccum += dt;
+      var interval = RATES[rateIdx].interval;
+      if (spawnAccum >= interval) {
+        spawnAccum -= interval;
+        spawnOrb();
       }
     }
 
-    corePulse *= Math.exp(-dt * 7);
+    // 2. 更新所有琴弦插值与物理振弦衰减
+    var sKeys = Object.keys(strings);
+    var segList = [];
+    for (var i = 0; i < sKeys.length; i++) {
+      var s = strings[sKeys[i]];
+      if (s.isDemo) {
+        // AI 示范弦轻微呼吸摆动，让弹道自然丰富多变
+        s.tangle += Math.sin(tSec * 0.6 + i * 1.7) * 0.0012;
+      }
+      var kLerp = Math.min(1, dt * 12);
+      s.x += (s.tx - s.x) * kLerp;
+      s.y += (s.ty - s.y) * kLerp;
+      // 角度最短路径插值
+      var da = s.tangle - s.angle;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      s.angle += da * kLerp;
+      s.lenNorm += (s.tlenNorm - s.lenNorm) * kLerp;
 
-    // 1. 深空与核心光晕背景
+      s.vibAmp *= Math.exp(-dt * 5.8);
+      s.vibPhase += dt * 44;
+      s.glow = Math.max(0.28, s.glow - dt * 1.6);
+
+      var cx = s.x * W;
+      var cy = s.y * H;
+      var halfL = lenNormToPx(s.lenNorm) * 0.5;
+      var dx = Math.cos(s.angle) * halfL;
+      var dy = Math.sin(s.angle) * halfL;
+      segList.push({
+        ref: s,
+        x1: cx - dx, y1: cy - dy,
+        x2: cx + dx, y2: cy + dy,
+        cx: cx, cy: cy
+      });
+    }
+
+    // 3. 子步物理积分与碰撞检测（防穿透）
+    var subSteps = 2;
+    var subDt = dt / subSteps;
+    var gravity = 285;
+
+    for (var oi = orbs.length - 1; oi >= 0; oi--) {
+      var o = orbs[oi];
+      if (o.cooldown > 0) o.cooldown -= dt;
+
+      for (var step = 0; step < subSteps; step++) {
+        o.vy += gravity * subDt;
+        o.x += o.vx * subDt;
+        o.y += o.vy * subDt;
+
+        // 左右边界轻弹
+        if (o.x < 24) { o.x = 24; o.vx = Math.abs(o.vx) * 0.85; }
+        if (o.x > W - 24) { o.x = W - 24; o.vx = -Math.abs(o.vx) * 0.85; }
+
+        for (var si = 0; si < segList.length; si++) {
+          var seg = segList[si];
+          if (o.cooldown > 0 && o.lastHitId === seg.ref.uid) continue;
+          var hit = closestPointOnSegment(o.x, o.y, seg.x1, seg.y1, seg.x2, seg.y2);
+          if (hit.dist <= o.r + 3.5) {
+            handleCollision(o, seg.ref, hit, seg.x2 - seg.x1, seg.y2 - seg.y1);
+            break;
+          }
+        }
+      }
+
+      o.trail.push({ x: o.x, y: o.y });
+      if (o.trail.length > 16) o.trail.shift();
+
+      if (o.y > H + 30 || o.y < -80) {
+        orbs.splice(oi, 1);
+      }
+    }
+
+    // ==================== 渲染画面 ====================
     ctx.fillStyle = '#040610';
     ctx.fillRect(0, 0, W, H);
 
-    var bg = ctx.createRadialGradient(CX, CY, 16, CX, CY, OUTER_R * 1.65);
-    bg.addColorStop(0, 'rgba(59, 240, 255, ' + (0.09 + corePulse * 0.14).toFixed(3) + ')');
-    bg.addColorStop(0.5, 'rgba(62, 34, 128, 0.11)');
+    var bg = ctx.createRadialGradient(W * 0.5, H * 0.42, 30, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
+    bg.addColorStop(0, scaleKey === 'night' ? 'rgba(80, 52, 160, 0.16)' : (scaleKey === 'dream' ? 'rgba(52, 210, 190, 0.14)' : 'rgba(59, 240, 255, 0.13)'));
+    bg.addColorStop(0.6, 'rgba(18, 22, 58, 0.10)');
     bg.addColorStop(1, 'rgba(4, 6, 16, 0)');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // 2. 闪烁深空星辰
-    for (var si = 0; si < stars.length; si++) {
-      var st = stars[si];
-      var a = st.a * (0.55 + 0.45 * Math.sin(tSec * st.sp + st.ph));
-      ctx.fillStyle = 'rgba(220, 240, 255, ' + a.toFixed(3) + ')';
+    // 星空
+    for (var stI = 0; stI < stars.length; stI++) {
+      var st = stars[stI];
+      var al = st.a * (0.55 + 0.45 * Math.sin(tSec * st.sp + st.ph));
+      ctx.fillStyle = 'rgba(218, 238, 255, ' + al.toFixed(3) + ')';
       ctx.beginPath();
       ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 3. 外围慢旋星象刻度装饰环
-    ctx.save();
-    ctx.translate(CX, CY);
-    ctx.rotate(-tSec * 0.04);
-    ctx.strokeStyle = 'rgba(255, 212, 121, 0.18)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 14]);
-    ctx.beginPath();
-    ctx.arc(0, 0, OUTER_R + 22, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-
-    // 4. 绘制 4 圈同心乐器轨道 + 16 拍径向刻度线
-    for (var r = 0; r <= 4; r++) {
-      var rad = INNER_R + r * RING_W;
-      ctx.strokeStyle = r === 4 ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.11)';
-      ctx.lineWidth = r === 0 || r === 4 ? 1.5 : 1;
-      ctx.beginPath();
-      ctx.arc(CX, CY, rad, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    for (var s = 0; s < 16; s++) {
-      var ang = -Math.PI / 2 + (s / 16) * Math.PI * 2;
-      var isBarLine = (s % 4 === 0);
-      ctx.strokeStyle = isBarLine ? 'rgba(255, 212, 121, 0.34)' : 'rgba(255, 255, 255, 0.08)';
-      ctx.lineWidth = isBarLine ? 1.6 : 1;
-      ctx.beginPath();
-      ctx.moveTo(CX + Math.cos(ang) * INNER_R, CY + Math.sin(ang) * INNER_R);
-      ctx.lineTo(CX + Math.cos(ang) * OUTER_R, CY + Math.sin(ang) * OUTER_R);
-      ctx.stroke();
-    }
-
-    // 5. 绘制金色扫描指针扇形尾迹
-    var sweepAng = -Math.PI / 2 + (stepFloat / 16) * Math.PI * 2;
-    ctx.save();
-    ctx.translate(CX, CY);
-    ctx.globalCompositeOperation = 'lighter';
-    for (var w = 0; w < 10; w++) {
-      var a0 = sweepAng - (w + 1) * 0.032;
-      var a1 = sweepAng - w * 0.032;
-      ctx.fillStyle = 'rgba(255, 212, 121, ' + ((1 - w / 10) * 0.09).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, OUTER_R + 6, a0, a1);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.strokeStyle = '#ffd479';
-    ctx.lineWidth = 2.4;
-    ctx.shadowColor = '#ffd479';
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(sweepAng) * (INNER_R * 0.45), Math.sin(sweepAng) * (INNER_R * 0.45));
-    ctx.lineTo(Math.cos(sweepAng) * (OUTER_R + 12), Math.sin(sweepAng) * (OUTER_R + 12));
-    ctx.stroke();
-    ctx.restore();
-
-    // 6. 渲染星环上所有观众嵌入的星光宝石与共振高亮
-    var grid = buildGrid();
-    for (var stp = 0; stp < 16; stp++) {
-      for (var rg = 0; rg < 4; rg++) {
-        cellFlash[stp][rg] = Math.max(0, cellFlash[stp][rg] - dt * 3.2);
-        var list = grid[stp][rg];
-        var fl = cellFlash[stp][rg];
-
-        if (fl > 0.02) {
-          var aStart = -Math.PI / 2 + (stp / 16) * Math.PI * 2;
-          var aEnd = -Math.PI / 2 + ((stp + 1) / 16) * Math.PI * 2;
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = RINGS[rg].color;
-          ctx.globalAlpha = fl * 0.34;
-          ctx.beginPath();
-          ctx.arc(CX, CY, INNER_R + (rg + 1) * RING_W, aStart, aEnd);
-          ctx.arc(CX, CY, INNER_R + rg * RING_W, aEnd, aStart, true);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        }
-
-        if (list.length === 0) continue;
-
-        var pos = cellCenter(stp, rg);
-        var ringCol = RINGS[rg].color;
-        var lastOwner = list[list.length - 1];
-        var gemR = Math.min(RING_W * 0.36, 9 + Math.min(list.length, 6) * 1.5 + fl * 5);
-
-        ctx.save();
-        ctx.translate(pos.x, pos.y);
-        ctx.rotate(pos.ang + Math.PI / 4);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = ringCol;
-        ctx.shadowColor = ringCol;
-        ctx.shadowBlur = 14 + fl * 20;
-        ctx.beginPath();
-        ctx.rect(-gemR * 0.72, -gemR * 0.72, gemR * 1.44, gemR * 1.44);
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(0, 0, gemR * 0.34, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        // 标注星标编号（多人共点显示 ×N）
-        ctx.font = '700 10.5px -apple-system, sans-serif';
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.textAlign = 'center';
-        var label = list.length > 1 ? (lastOwner.tag + ' ×' + list.length) : lastOwner.tag;
-        ctx.fillText(label, pos.x, pos.y - gemR - 5);
-      }
-    }
-
-    // 7. 渲染共振光束与音浪涟漪
-    for (var bi = beams.length - 1; bi >= 0; bi--) {
-      var bm = beams[bi];
-      bm.a -= dt * 3.4;
-      if (bm.a <= 0) { beams.splice(bi, 1); continue; }
+    // 顶部三个发光星尘落球口
+    for (var ei = 0; ei < EMITTERS.length; ei++) {
+      emitterGlow[ei] = Math.max(0, emitterGlow[ei] - dt * 2.2);
+      var ex = EMITTERS[ei] * W;
+      var ey = H * 0.11;
+      var eg = emitterGlow[ei];
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = bm.color;
-      ctx.globalAlpha = bm.a;
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(59, 240, 255, ' + (0.28 + eg * 0.65).toFixed(2) + ')';
+      ctx.lineWidth = 1.5 + eg * 2;
       ctx.beginPath();
-      ctx.moveTo(CX + Math.cos(bm.ang) * bm.r1, CY + Math.sin(bm.ang) * bm.r1);
-      ctx.lineTo(CX + Math.cos(bm.ang) * bm.r2, CY + Math.sin(bm.ang) * bm.r2);
+      ctx.arc(ex, ey, 11 + eg * 7, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.5 + eg * 0.5;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 3.5 + eg * 2.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
+    // 绘制所有观众的发光弹性琴弦
+    ctx.lineCap = 'round';
+    for (var di = 0; di < segList.length; di++) {
+      var sg = segList[di];
+      var ref = sg.ref;
+      var sdx = sg.x2 - sg.x1, sdy = sg.y2 - sg.y1;
+      var slen = Math.hypot(sdx, sdy) || 1;
+      var snx = -sdy / slen, sny = sdx / slen;
+      var vibOffset = Math.sin(ref.vibPhase) * ref.vibAmp;
+      var ctrlX = sg.cx + snx * vibOffset;
+      var ctrlY = sg.cy + sny * vibOffset;
+
+      // 外霓虹辉光
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = ref.color;
+      ctx.shadowColor = ref.color;
+      ctx.shadowBlur = 14 + ref.glow * 22;
+      ctx.globalAlpha = 0.45 + ref.glow * 0.55;
+      ctx.lineWidth = 4 + ref.glow * 4;
+      ctx.beginPath();
+      ctx.moveTo(sg.x1, sg.y1);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, sg.x2, sg.y2);
+      ctx.stroke();
+
+      // 炽白细弦芯
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = 0.72 + ref.glow * 0.28;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(sg.x1, sg.y1);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, sg.x2, sg.y2);
+      ctx.stroke();
+
+      // 两端晶体锚点
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = ref.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(sg.x1, sg.y1, 4.2, 0, Math.PI * 2);
+      ctx.arc(sg.x2, sg.y2, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 琴弦标签：编号 + 实时音高（如 #27 · A5）
+      var midiLbl = window.STRING_AUDIO.midiToName(window.STRING_AUDIO.lengthToMidi(ref.lenNorm, scaleKey));
+      ctx.font = '700 11px -apple-system, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.textAlign = 'center';
+      ctx.fillText(ref.tag + ' · ' + midiLbl, sg.cx, sg.cy + 20);
+    }
+
+    // 绘制下落与连锁弹射的能量球
+    for (var bi = 0; bi < orbs.length; bi++) {
+      var ob = orbs[bi];
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var ti = 1; ti < ob.trail.length; ti++) {
+        var fr = ti / ob.trail.length;
+        ctx.strokeStyle = ob.color;
+        ctx.globalAlpha = fr * (0.45 + Math.min(0.45, ob.chain * 0.12));
+        ctx.lineWidth = fr * (6 + Math.min(8, ob.chain * 1.8));
+        ctx.beginPath();
+        ctx.moveTo(ob.trail[ti - 1].x, ob.trail[ti - 1].y);
+        ctx.lineTo(ob.trail[ti].x, ob.trail[ti].y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = ob.color;
+      ctx.shadowBlur = 18 + ob.chain * 6;
+      ctx.beginPath();
+      ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 涟漪、火花与浮现音名
     for (var ri = ripples.length - 1; ri >= 0; ri--) {
       var rp = ripples[ri];
-      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 8);
-      rp.a -= dt * 2.2;
+      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 7);
+      rp.a -= dt * 2.0;
       if (rp.a <= 0) { ripples.splice(ri, 1); continue; }
       ctx.strokeStyle = rp.color;
       ctx.globalAlpha = rp.a;
@@ -541,26 +642,33 @@
       ctx.globalAlpha = 1;
     }
 
-    // 8. 中心宇宙共振核（显示当前调式名）
-    ctx.save();
-    ctx.fillStyle = 'rgba(8, 12, 26, 0.88)';
-    ctx.strokeStyle = 'rgba(255, 212, 121, ' + (0.4 + corePulse * 0.55).toFixed(2) + ')';
-    ctx.lineWidth = 2 + corePulse * 2;
-    ctx.shadowColor = '#ffd479';
-    ctx.shadowBlur = 16 + corePulse * 22;
-    ctx.beginPath();
-    ctx.arc(CX, CY, INNER_R * 0.76 + corePulse * 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    for (var ki = sparks.length - 1; ki >= 0; ki--) {
+      var spk = sparks[ki];
+      spk.life += dt;
+      if (spk.life >= spk.maxLife) { sparks.splice(ki, 1); continue; }
+      spk.x += spk.vx * dt;
+      spk.y += spk.vy * dt;
+      spk.vy += 120 * dt;
+      ctx.fillStyle = spk.color;
+      ctx.globalAlpha = 1 - spk.life / spk.maxLife;
+      ctx.beginPath();
+      ctx.arc(spk.x, spk.y, spk.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd479';
-    ctx.font = '800 13px -apple-system, sans-serif';
-    ctx.fillText(SCALES[scaleKey].name.split(' · ')[0], CX, CY - 4);
-    ctx.fillStyle = 'rgba(255,255,255,0.62)';
-    ctx.font = '600 11px -apple-system, sans-serif';
-    ctx.fillText(bpm + ' BPM', CX, CY + 14);
+    for (var ni = floatNotes.length - 1; ni >= 0; ni--) {
+      var fn = floatNotes[ni];
+      fn.life += dt;
+      if (fn.life >= fn.maxLife) { floatNotes.splice(ni, 1); continue; }
+      fn.y -= 32 * dt;
+      ctx.font = '800 14px -apple-system, sans-serif';
+      ctx.fillStyle = fn.color;
+      ctx.globalAlpha = 1 - fn.life / fn.maxLife;
+      ctx.textAlign = 'center';
+      ctx.fillText(fn.text, fn.x, fn.y);
+      ctx.globalAlpha = 1;
+    }
   }
 
   requestAnimationFrame(frame);
