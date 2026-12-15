@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>拨动时光的琴弦 · 舞台大屏物理合奏</title>
-<link rel="stylesheet" href="css/tree.css?v=2">
-<script src="js/tree-net.js?v=2"></script>
-<script src="js/string-audio.js?v=2"></script>
+<title>双面交响 · 红蓝曲风夺旗战（大屏端）</title>
+<link rel="stylesheet" href="css/tree.css?v=3">
+<script src="js/tree-net.js?v=3"></script>
+<script src="js/duel-audio.js?v=3"></script>
 </head>
 <body>
 
@@ -16,18 +16,28 @@
   <div class="stage-top">
     <div class="stage-brand">
       <span class="stage-kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2</span>
-      <div class="stage-title">拨动时光的琴弦 · STRINGS OF TIME</div>
+      <div class="stage-title">双面交响 · 红蓝曲风夺旗战</div>
     </div>
 
-    <div class="wake-panel" style="flex:0 1 380px;">
-      <div class="wake-row" style="margin-bottom:4px;">
-        <span class="wake-phase" id="scale-label">D大调 · 星海晨光</span>
-        <span class="wake-pct" style="font-size:18px;">共鸣 <b id="hit-total">0</b></span>
+    <!-- 顶部中央红蓝战线拉锯计分板 -->
+    <div class="duel-scoreboard">
+      <div class="duel-teams-row">
+        <div class="team-pill blue">
+          <span>💙 星空古典</span>
+          <b id="blue-pct">50%</b>
+        </div>
+        <div class="duel-timer" id="duel-timer">60s</div>
+        <div class="team-pill red">
+          <b id="red-pct">50%</b>
+          <span>赛博电音 ❤️</span>
+        </div>
       </div>
-      <div class="wake-milestones" style="margin-top:2px;">
-        <span>短弦=高音 · 长弦=低音</span>
-        <span>最高连锁 <b id="max-chain" style="color:#ffd479;">0</b> 连弹</span>
+      <div class="duel-bar">
+        <div class="duel-bar-blue" id="bar-blue"></div>
+        <div class="duel-bar-clash" id="bar-clash"></div>
+        <div class="duel-bar-red" id="bar-red"></div>
       </div>
+      <div class="duel-lead-badge" id="lead-badge">势均力敌 · 古典与电音交锋中</div>
     </div>
 
     <div class="stage-right">
@@ -35,12 +45,11 @@
         <span class="live-dot" id="net-dot"></span>
         <span id="net-text">连接中…</span>
         <span>·</span>
-        <span>琴弦 <b id="online-count">0</b></span>
+        <span>蓝 <b id="cnt-blue" style="color:#3bf0ff;">0</b> / 红 <b id="cnt-red" style="color:#ff3366;">0</b></span>
       </div>
       <div class="ctrl-bar">
-        <button type="button" class="ctrl-btn" id="btn-demo">AI 示范弦</button>
-        <button type="button" class="ctrl-btn" id="btn-rate">落星: 标准</button>
-        <button type="button" class="ctrl-btn" id="btn-scale">切换调式</button>
+        <button type="button" class="ctrl-btn" id="btn-sim">模拟红蓝对抗</button>
+        <button type="button" class="ctrl-btn" id="btn-restart">重开 60s</button>
         <button type="button" class="ctrl-btn" id="btn-qr">隐藏码</button>
         <button type="button" class="ctrl-btn" id="btn-mute">音响</button>
       </div>
@@ -48,19 +57,34 @@
   </div>
 </div>
 
-<!-- 右下角扫码加入卡片（点击可放大/还原） -->
+<!-- 阵营反超 / 超级脉冲全屏播报横幅 -->
+<div class="takeover-banner" id="takeover-banner"></div>
+
+<!-- 60秒结束胜出结算卡片 -->
+<div class="duel-result-mask" id="result-mask">
+  <div class="duel-result-card" id="result-card">
+    <div class="stage-kicker" style="margin-bottom:8px;">FINAL SYMPHONY · 本场胜出曲风</div>
+    <h2 id="res-winner">💙 星空古典 胜出！</h2>
+    <div class="res-score-line" id="res-ratio">蓝队 58%  vs  红队 42%</div>
+    <div class="res-mvp-title">本场贡献 MVP 观众</div>
+    <div class="res-mvp-list" id="res-mvp-list"></div>
+    <button type="button" class="primary-cta" id="btn-next-round" style="margin-top:20px;">开启下一轮对决</button>
+  </div>
+</div>
+
+<!-- 右下角扫码加入卡片 -->
 <div class="qr-card" id="qr-card" title="点击放大/还原二维码">
   <div class="qr-box"><img id="qr-img" alt="扫码加入"></div>
-  <div class="qr-label">扫码操控你的舞台琴弦</div>
+  <div class="qr-label">扫码加入红蓝阵营推战线</div>
   <div class="qr-sub" id="room-label">ROOM: 1219</div>
 </div>
 
-<!-- 舞台开场解锁音频遮罩 -->
+<!-- 舞台启动遮罩 -->
 <div class="stage-start-mask" id="stage-mask">
-  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏物理合奏端</div>
-  <h1>拨动时光的琴弦 · 全场物理接力</h1>
-  <p>舞台顶部按节拍落下发光星尘球。观众扫码后将在大屏上拥有一根专属发光琴弦，通过手机拖动位置、旋转角度、拉长缩短改变音高——星尘球撞上哪位观众的弦，大屏与该观众手机同步奏响真实乐音，并弹向下一根弦完成全场接力！</p>
-  <button type="button" class="primary-cta" id="btn-stage-start">开启舞台大屏与主音响</button>
+  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏双面交响</div>
+  <h1>红蓝曲风夺旗战 · 双面交响</h1>
+  <p>同一首星海交响曲，两种截然不同的实时编曲！观众扫码加入 💙 星空古典 或 ❤️ 赛博电音，无需卡节拍，狂点连划或释放超级脉冲把战线推向对方——谁占优势，舞台音响立刻实时切换为谁的曲风！</p>
+  <button type="button" class="primary-cta" id="btn-stage-start">开启舞台大屏与双面音响</button>
 </div>
 
 <script>
@@ -75,25 +99,10 @@
   document.getElementById('qr-img').src =
     'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=6&data=' + encodeURIComponent(phoneUrl);
 
-  var audio = window.STRING_AUDIO.createStageAudio();
+  var audio = window.DUEL_AUDIO.createStageAudio();
   var canvas = document.getElementById('stage-canvas');
   var ctx = canvas.getContext('2d');
   var W = 1280, H = 720, DPR = 1;
-
-  var stars = [];
-  function buildStars() {
-    stars = [];
-    for (var i = 0; i < 110; i++) {
-      stars.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        r: 0.6 + Math.random() * 1.6,
-        a: 0.18 + Math.random() * 0.55,
-        sp: 0.5 + Math.random() * 1.6,
-        ph: Math.random() * Math.PI * 2
-      });
-    }
-  }
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -102,122 +111,147 @@
     canvas.width = Math.floor(W * DPR);
     canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    buildStars();
   }
   resize();
   window.addEventListener('resize', resize);
 
-  // ==================== 状态与物理对象 ====================
-  var SCALE_KEYS = ['bright', 'dream', 'night'];
-  var scaleIdx = 0;
-  var scaleKey = 'bright';
-
-  var RATES = [
-    { name: '舒缓', interval: 1.45 },
-    { name: '标准', interval: 0.88 },
-    { name: '密集', interval: 0.48 }
-  ];
-  var rateIdx = 1;
-  var spawnAccum = 0;
-  var emitterIdx = 0;
-
-  var EMITTERS = [0.28, 0.50, 0.72]; // 顶部三个星尘落球口
-  var emitterGlow = [0, 0, 0];
-
-  var strings = Object.create(null); // uid -> 琴弦状态对象
-  var orbs = [];                     // 下落并弹跳的节拍星尘球
-  var ripples = [];
-  var sparks = [];
-  var floatNotes = [];
-
-  var hitTotal = 0;
-  var maxChain = 0;
-  var demoOn = false;
+  // ==================== 对决核心状态 ====================
   var started = false;
+  var roundOver = false;
+  var timeLeft = 60.0;
+  var targetRedRatio = 0.5;   // 0.0 = 蓝队完胜, 1.0 = 红队完胜
+  var displayRedRatio = 0.5;
+  var currentLeader = 'tie';  // 'blue' | 'red' | 'tie'
+  var clashShake = 0;
 
-  // 归一化弦长 [0..1] 转像素长度（自适应屏幕）
-  function lenNormToPx(lenNorm) {
-    var base = Math.min(W, H);
-    return base * (0.11 + Math.max(0, Math.min(1, lenNorm)) * 0.17);
+  var players = Object.create(null); // uid -> { tag, team, score, lastSeen }
+  var beams = [];
+  var sparks = [];
+  var simRunning = false;
+  var simTimer = null;
+  var simPhase = 0;
+
+  var bannerEl = document.getElementById('takeover-banner');
+  var bannerTimer = null;
+
+  function showBanner(text, team) {
+    bannerEl.textContent = text;
+    bannerEl.className = 'takeover-banner show ' + (team || '');
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () {
+      bannerEl.classList.remove('show');
+    }, 1800);
   }
 
-  function upsertString(data, isDemo) {
-    var uid = data.uid;
+  function registerPlayer(uid, tag, team) {
     var now = Date.now();
-    var tx = Math.max(0.08, Math.min(0.92, data.x != null ? data.x : 0.5));
-    var ty = Math.max(0.20, Math.min(0.86, data.y != null ? data.y : 0.55));
-    var tang = typeof data.angle === 'number' ? data.angle : 0;
-    var tlen = Math.max(0, Math.min(1, data.lenNorm != null ? data.lenNorm : 0.45));
-
-    if (!strings[uid]) {
-      strings[uid] = {
-        uid: uid,
-        tag: data.tag || '#01',
-        color: data.color || '#3bf0ff',
-        inst: data.inst || 'harp',
-        isDemo: !!isDemo,
-        x: tx, y: ty, angle: tang, lenNorm: tlen,
-        tx: tx, ty: ty, tangle: tang, tlenNorm: tlen,
-        vibAmp: 0, vibPhase: 0, glow: 0.5,
-        hits: 0,
-        lastSeen: now
-      };
+    if (!players[uid]) {
+      players[uid] = { uid: uid, tag: tag || '#01', team: team === 'red' ? 'red' : 'blue', score: 0, lastSeen: now };
     } else {
-      var s = strings[uid];
-      s.tx = tx; s.ty = ty; s.tangle = tang; s.tlenNorm = tlen;
-      if (data.tag) s.tag = data.tag;
-      if (data.color) s.color = data.color;
-      if (data.inst) s.inst = data.inst;
-      s.lastSeen = now;
+      players[uid].lastSeen = now;
+      if (tag) players[uid].tag = tag;
+      if (team === 'red' || team === 'blue') players[uid].team = team;
     }
+    return players[uid];
   }
 
-  /** 生成 6 根优雅阶梯排布的 AI 示范琴弦（方便单人彩排试听连锁弹奏效果） */
-  function toggleDemoStrings(forceOn) {
-    demoOn = (typeof forceOn === 'boolean') ? forceOn : !demoOn;
-    var btn = document.getElementById('btn-demo');
-    btn.classList.toggle('on', demoOn);
-    btn.textContent = demoOn ? '清除示范弦' : 'AI 示范弦';
+  function handleBoost(uid, tag, team, power, isSuper) {
+    if (!started || roundOver) return;
+    var p = registerPlayer(uid, tag, team);
+    var amt = Math.max(1, Math.min(8, power || 1));
+    p.score += amt;
 
-    var ks = Object.keys(strings);
-    for (var i = 0; i < ks.length; i++) {
-      if (strings[ks[i]].isDemo) delete strings[ks[i]];
-    }
-    if (demoOn) {
-      var presets = [
-        { uid: 'demo_1', tag: 'AI-1', color: '#3bf0ff', x: 0.28, y: 0.36, angle: 0.34, lenNorm: 0.15, inst: 'celesta' },
-        { uid: 'demo_2', tag: 'AI-2', color: '#ff4fa3', x: 0.44, y: 0.52, angle: -0.28, lenNorm: 0.42, inst: 'harp' },
-        { uid: 'demo_3', tag: 'AI-3', color: '#ffd479', x: 0.50, y: 0.34, angle: 0.24, lenNorm: 0.26, inst: 'piano' },
-        { uid: 'demo_4', tag: 'AI-4', color: '#a78bfa', x: 0.65, y: 0.50, angle: -0.36, lenNorm: 0.58, inst: 'harp' },
-        { uid: 'demo_5', tag: 'AI-5', color: '#34f5c5', x: 0.34, y: 0.70, angle: 0.22, lenNorm: 0.78, inst: 'piano' },
-        { uid: 'demo_6', tag: 'AI-6', color: '#ff8b5e', x: 0.58, y: 0.72, angle: -0.26, lenNorm: 0.90, inst: 'harp' }
-      ];
-      for (var p = 0; p < presets.length; p++) upsertString(presets[p], true);
-    }
-  }
+    // 计算在线人数动态缩放推力（单人可畅快推满，百人齐推也不会一秒拉爆）
+    var activeN = Math.max(1, Object.keys(players).length);
+    var step = (isSuper ? 0.055 : 0.015) / Math.pow(activeN, 0.42);
+    if (p.team === 'red') targetRedRatio = Math.min(0.94, targetRedRatio + step);
+    else targetRedRatio = Math.max(0.06, targetRedRatio - step);
 
-  function spawnOrb() {
-    if (orbs.length > 32) return;
-    var ei = emitterIdx % EMITTERS.length;
-    emitterIdx++;
-    emitterGlow[ei] = 1.0;
+    // 生成从蓝/红侧冲向中央战线的带编号能量光束！
+    var isRed = p.team === 'red';
+    var startX = isRed ? (W + 10) : -10;
+    var startY = H * (0.20 + Math.random() * 0.68);
+    var clashX = (1 - displayRedRatio) * W; // 左侧为蓝 (宽度 1-redRatio)，右侧为红 (宽度 redRatio)
+    var targetY = H * (0.24 + Math.random() * 0.56);
 
-    var ex = EMITTERS[ei] * W + (Math.random() - 0.5) * 28;
-    var ey = H * 0.11;
-    orbs.push({
-      x: ex, y: ey,
-      vx: (Math.random() - 0.5) * 42,
-      vy: 75 + Math.random() * 25,
-      r: 8.5,
-      color: '#e8f7ff',
-      chain: 0,
-      lastHitId: null,
-      cooldown: 0,
-      trail: []
+    beams.push({
+      sx: startX, sy: startY,
+      tx: clashX, ty: targetY,
+      t: 0, speed: isSuper ? 2.4 : (2.6 + Math.random() * 0.9),
+      team: p.team,
+      color: isRed ? '#ff2a6d' : '#00e5ff',
+      tag: p.tag,
+      isSuper: !!isSuper
     });
+
+    if (isSuper) {
+      showBanner((isRed ? '⚡ 红队 ' : '⚡ 蓝队 ') + p.tag + ' 释放 5 倍超级脉冲！', p.team);
+    }
   }
 
-  // ==================== 实时网络通信 ====================
+  function spawnClashSparks(x, y, color, count) {
+    clashShake = Math.min(18, clashShake + (count > 12 ? 12 : 4));
+    for (var i = 0; i < count; i++) {
+      if (sparks.length > 260) break;
+      var ang = Math.random() * Math.PI * 2;
+      var spd = 70 + Math.random() * 240;
+      sparks.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        r: 2 + Math.random() * 3.5,
+        color: i % 3 === 0 ? '#ffffff' : color,
+        life: 0, maxLife: 0.35 + Math.random() * 0.35
+      });
+    }
+  }
+
+  function resetRound() {
+    roundOver = false;
+    timeLeft = 60.0;
+    targetRedRatio = 0.5;
+    displayRedRatio = 0.5;
+    currentLeader = 'tie';
+    audio.setRedRatio(0.5);
+    var ks = Object.keys(players);
+    for (var i = 0; i < ks.length; i++) players[ks[i]].score = 0;
+    document.getElementById('result-mask').classList.remove('show');
+    showBanner('新一轮双面交响对决开始！', '');
+  }
+
+  function finishRound() {
+    roundOver = true;
+    var bluePct = Math.round((1 - displayRedRatio) * 100);
+    var redPct = 100 - bluePct;
+    var winTeam = redPct > bluePct ? 'red' : 'blue';
+
+    // 锁定胜出曲风尽情演奏！
+    targetRedRatio = winTeam === 'red' ? 0.92 : 0.08;
+    audio.playTakeover(winTeam);
+
+    var card = document.getElementById('result-card');
+    card.className = 'duel-result-card ' + winTeam;
+    document.getElementById('res-winner').textContent =
+      winTeam === 'red' ? '❤️ 赛博电音 制霸全场！' : '💙 星空古典 制霸全场！';
+    document.getElementById('res-ratio').textContent = '💙 蓝队 ' + bluePct + '%   vs   红队 ' + redPct + '% ❤️';
+
+    // 统计前三名 MVP 观众编号
+    var list = Object.keys(players).map(function (k) { return players[k]; });
+    list.sort(function (a, b) { return b.score - a.score; });
+    var top3 = list.slice(0, 3);
+    var mvpEl = document.getElementById('res-mvp-list');
+    if (top3.length === 0) {
+      mvpEl.innerHTML = '<div class="mvp-chip">等待观众扫码加入</div>';
+    } else {
+      mvpEl.innerHTML = top3.map(function (p, idx) {
+        var medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : '🥉');
+        var cls = p.team === 'red' ? 'red' : 'blue';
+        return '<div class="mvp-chip ' + cls + '">' + medal + ' ' + p.tag + ' · ' + p.score + ' 能量</div>';
+      }).join('');
+    }
+    document.getElementById('result-mask').classList.add('show');
+  }
+
+  // ==================== 实时联动通信 ====================
   var netDot = document.getElementById('net-dot');
   var netText = document.getElementById('net-text');
 
@@ -230,67 +264,79 @@
     },
     onMessage: function (topic, data) {
       if (!data) return;
-      if (topic === 'string' && data.uid) {
-        upsertString(data, false);
-      } else if (topic === 'leave' && data.uid) {
-        delete strings[data.uid];
+      if (topic === 'join' && data.uid) {
+        registerPlayer(data.uid, data.tag, data.team);
+      } else if (topic === 'boost' && data.uid) {
+        handleBoost(data.uid, data.tag, data.team, data.power || 1, !!data.isSuper);
       }
     }
   });
-  net.subscribe('string');
-  net.subscribe('leave');
+  net.subscribe('join');
+  net.subscribe('boost');
   net.connect();
 
-  // 每 1.2 秒向全场观众广播当前调式与在线统计
+  // 每 350ms 向全场手机同步战线比分与倒计时
   setInterval(function () {
     var now = Date.now();
-    var ks = Object.keys(strings);
-    var realCount = 0;
+    var ks = Object.keys(players);
+    var cBlue = 0, cRed = 0;
     for (var i = 0; i < ks.length; i++) {
-      var s = strings[ks[i]];
-      if (!s.isDemo && now - s.lastSeen > 90000) {
-        delete strings[ks[i]];
-      } else {
-        realCount++;
-      }
+      var p = players[ks[i]];
+      if (now - p.lastSeen > 90000) { delete players[ks[i]]; continue; }
+      if (p.team === 'red') cRed++; else cBlue++;
     }
-    document.getElementById('online-count').textContent = String(realCount);
+    document.getElementById('cnt-blue').textContent = String(cBlue);
+    document.getElementById('cnt-red').textContent = String(cRed);
 
-    net.publish('meta', {
-      scale: scaleKey,
-      scaleName: window.STRING_AUDIO.SCALES[scaleKey].name,
-      online: realCount,
-      hitTotal: hitTotal
+    var redPct = Math.round(displayRedRatio * 100);
+    net.publish('state', {
+      redPct: redPct,
+      bluePct: 100 - redPct,
+      timeLeft: Math.ceil(timeLeft),
+      leader: currentLeader,
+      roundOver: roundOver
     });
-  }, 1200);
+  }, 350);
 
-  // ==================== 导播按钮与交互 ====================
+  // ==================== 导播控制 ====================
   document.getElementById('btn-stage-start').addEventListener('click', function () {
     started = true;
     audio.start();
     document.getElementById('stage-mask').classList.add('hidden');
-    // 若还没有真实观众连入，自动先亮起 6 根 AI 示范弦让舞台立刻动起来
-    if (Object.keys(strings).length === 0) toggleDemoStrings(true);
-    spawnOrb();
   });
 
-  document.getElementById('btn-demo').addEventListener('click', function () {
+  document.getElementById('btn-restart').addEventListener('click', function () {
     started = true;
     audio.start();
-    toggleDemoStrings();
+    resetRound();
+  });
+  document.getElementById('btn-next-round').addEventListener('click', function () {
+    audio.start();
+    resetRound();
   });
 
-  var btnRate = document.getElementById('btn-rate');
-  btnRate.addEventListener('click', function () {
-    rateIdx = (rateIdx + 1) % RATES.length;
-    btnRate.textContent = '落星: ' + RATES[rateIdx].name;
-  });
-
-  document.getElementById('btn-scale').addEventListener('click', function () {
-    scaleIdx = (scaleIdx + 1) % SCALE_KEYS.length;
-    scaleKey = SCALE_KEYS[scaleIdx];
-    audio.setScale(scaleKey);
-    document.getElementById('scale-label').textContent = window.STRING_AUDIO.SCALES[scaleKey].name;
+  var btnSim = document.getElementById('btn-sim');
+  btnSim.addEventListener('click', function () {
+    started = true;
+    audio.start();
+    simRunning = !simRunning;
+    btnSim.classList.toggle('on', simRunning);
+    btnSim.textContent = simRunning ? '停止模拟' : '模拟红蓝对抗';
+    if (simRunning) {
+      simTimer = setInterval(function () {
+        if (roundOver) return;
+        simPhase += 0.12;
+        // 模拟真实红蓝波浪式交替反超，方便试听曲风瞬间切换效果！
+        var redBias = 0.5 + Math.sin(simPhase) * 0.34;
+        var team = Math.random() < redBias ? 'red' : 'blue';
+        var idx = Math.floor(Math.random() * 24) + 1;
+        var isSup = Math.random() < 0.08;
+        handleBoost('sim_' + team + '_' + idx, '#' + String(idx).padStart(2, '0'), team, isSup ? 5 : 1, isSup);
+      }, 140);
+    } else if (simTimer) {
+      clearInterval(simTimer);
+      simTimer = null;
+    }
   });
 
   var qrCard = document.getElementById('qr-card');
@@ -309,366 +355,226 @@
     btnMute.textContent = next ? '已静音' : '音响';
   });
 
-  // 大屏点击空白处也能即时投下一颗星尘球
+  // 大屏左右半屏也可直接鼠标点击助威测试
   canvas.addEventListener('pointerdown', function (ev) {
-    if (!started) return;
+    if (!started || roundOver) return;
     audio.start();
-    orbs.push({
-      x: ev.clientX, y: Math.min(ev.clientY, H * 0.45),
-      vx: (Math.random() - 0.5) * 40,
-      vy: 60, r: 8.5, color: '#e8f7ff',
-      chain: 0, lastHitId: null, cooldown: 0, trail: []
-    });
+    var team = ev.clientX >= W * 0.5 ? 'red' : 'blue';
+    handleBoost('host_' + team, 'HOST', team, 2, false);
   });
 
-  // ==================== 几何与物理碰撞辅助 ====================
-  function closestPointOnSegment(px, py, x1, y1, x2, y2) {
-    var dx = x2 - x1, dy = y2 - y1;
-    var l2 = dx * dx + dy * dy;
-    var t = l2 > 0 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2)) : 0;
-    var cx = x1 + t * dx, cy = y1 + t * dy;
-    return { x: cx, y: cy, dist: Math.hypot(px - cx, py - cy), t: t };
-  }
+  // ==================== 60fps 渲染与音频动态控制 ====================
+  var bluePctEl = document.getElementById('blue-pct');
+  var redPctEl = document.getElementById('red-pct');
+  var barBlue = document.getElementById('bar-blue');
+  var barRed = document.getElementById('bar-red');
+  var barClash = document.getElementById('bar-clash');
+  var leadBadge = document.getElementById('lead-badge');
+  var timerEl = document.getElementById('duel-timer');
 
-  function handleCollision(orb, s, hitPt, segDx, segDy) {
-    var segLen = Math.hypot(segDx, segDy) || 1;
-    var nx = -segDy / segLen;
-    var ny = segDx / segLen;
-
-    // 确保法向量朝向球来的那一侧
-    var toOrbX = orb.x - hitPt.x;
-    var toOrbY = orb.y - hitPt.y;
-    if (toOrbX * nx + toOrbY * ny < 0) {
-      nx = -nx; ny = -ny;
-    }
-
-    // 速度反射 + 适度弹性提速，让球漂亮地飞向下一根观众琴弦
-    var vn = orb.vx * nx + orb.vy * ny;
-    if (vn < 0) {
-      var restitution = 0.94;
-      orb.vx = orb.vx - (1 + restitution) * vn * nx;
-      orb.vy = orb.vy - (1 + restitution) * vn * ny;
-    }
-    var spd = Math.hypot(orb.vx, orb.vy);
-    if (spd < 280) {
-      var scaleUp = 280 / Math.max(1, spd);
-      orb.vx *= scaleUp;
-      orb.vy *= scaleUp;
-    } else if (spd > 760) {
-      var scaleDown = 760 / spd;
-      orb.vx *= scaleDown;
-      orb.vy *= scaleDown;
-    }
-
-    // 推离琴弦表面防止粘连
-    orb.x = hitPt.x + nx * (orb.r + 3);
-    orb.y = hitPt.y + ny * (orb.r + 3);
-    orb.lastHitId = s.uid;
-    orb.cooldown = 0.095;
-    orb.chain++;
-    orb.color = s.color;
-
-    if (orb.chain > maxChain) {
-      maxChain = orb.chain;
-      document.getElementById('max-chain').textContent = String(maxChain);
-    }
-    hitTotal++;
-    document.getElementById('hit-total').textContent = String(hitTotal);
-
-    // 触发琴弦弹震与发声
-    s.vibAmp = Math.min(24, 14 + spd * 0.015);
-    s.vibPhase = 0;
-    s.glow = 1.0;
-    s.hits++;
-
-    var midi = window.STRING_AUDIO.lengthToMidi(s.lenNorm, scaleKey);
-    var noteName = window.STRING_AUDIO.midiToName(midi);
-    var vel = Math.min(1.0, 0.45 + spd / 950);
-
-    // 1. 大屏音响实时演奏
-    audio.playCollision(midi, s.inst, vel, orb.chain);
-
-    // 2. 若是真实观众的琴弦，毫秒级通知该观众手机同步发声 + 震动 + 弹震！
-    if (!s.isDemo) {
-      net.publish('hit', {
-        uid: s.uid,
-        midi: midi,
-        noteName: noteName,
-        inst: s.inst,
-        vel: Number(vel.toFixed(2)),
-        combo: orb.chain
-      });
-    }
-
-    // 3. 视觉涟漪、漂浮音名与星尘火花
-    ripples.push({ x: hitPt.x, y: hitPt.y, r: 8, maxR: 52 + orb.chain * 12, color: s.color, a: 0.95 });
-    floatNotes.push({ x: hitPt.x, y: hitPt.y - 12, text: noteName, color: s.color, life: 0, maxLife: 0.95 });
-    for (var k = 0; k < 10; k++) {
-      if (sparks.length > 220) break;
-      var ang = Math.random() * Math.PI * 2;
-      var sp = 50 + Math.random() * 140;
-      sparks.push({
-        x: hitPt.x, y: hitPt.y,
-        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
-        r: 1.6 + Math.random() * 2.4,
-        color: k % 3 === 0 ? '#ffffff' : s.color,
-        life: 0, maxLife: 0.45 + Math.random() * 0.35
-      });
-    }
-  }
-
-  // ==================== 60fps 主物理与渲染循环 ====================
   var lastTs = performance.now();
   function frame(ts) {
     requestAnimationFrame(frame);
-    var dt = Math.min(0.04, (ts - lastTs) / 1000);
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
     var tSec = ts * 0.001;
 
-    // 1. 按节拍从顶部星口落下节拍星尘球
-    if (started) {
-      spawnAccum += dt;
-      var interval = RATES[rateIdx].interval;
-      if (spawnAccum >= interval) {
-        spawnAccum -= interval;
-        spawnOrb();
-      }
+    if (started && !roundOver) {
+      timeLeft = Math.max(0, timeLeft - dt);
+      // 极轻微的弹性回中（防止一队无人点后永远死锁在 94%，鼓励双方持续拉锯）
+      targetRedRatio += (0.5 - targetRedRatio) * dt * 0.06;
+      if (timeLeft <= 0) finishRound();
     }
 
-    // 2. 更新所有琴弦插值与物理振弦衰减
-    var sKeys = Object.keys(strings);
-    var segList = [];
-    for (var i = 0; i < sKeys.length; i++) {
-      var s = strings[sKeys[i]];
-      if (s.isDemo) {
-        // AI 示范弦轻微呼吸摆动，让弹道自然丰富多变
-        s.tangle += Math.sin(tSec * 0.6 + i * 1.7) * 0.0012;
-      }
-      var kLerp = Math.min(1, dt * 12);
-      s.x += (s.tx - s.x) * kLerp;
-      s.y += (s.ty - s.y) * kLerp;
-      // 角度最短路径插值
-      var da = s.tangle - s.angle;
-      while (da > Math.PI) da -= Math.PI * 2;
-      while (da < -Math.PI) da += Math.PI * 2;
-      s.angle += da * kLerp;
-      s.lenNorm += (s.tlenNorm - s.lenNorm) * kLerp;
+    displayRedRatio += (targetRedRatio - displayRedRatio) * Math.min(1, dt * 6.5);
+    audio.setRedRatio(displayRedRatio);
 
-      s.vibAmp *= Math.exp(-dt * 5.8);
-      s.vibPhase += dt * 44;
-      s.glow = Math.max(0.28, s.glow - dt * 1.6);
-
-      var cx = s.x * W;
-      var cy = s.y * H;
-      var halfL = lenNormToPx(s.lenNorm) * 0.5;
-      var dx = Math.cos(s.angle) * halfL;
-      var dy = Math.sin(s.angle) * halfL;
-      segList.push({
-        ref: s,
-        x1: cx - dx, y1: cy - dy,
-        x2: cx + dx, y2: cy + dy,
-        cx: cx, cy: cy
-      });
+    // 检测曲风主导权反超！
+    var newLeader = displayRedRatio > 0.54 ? 'red' : (displayRedRatio < 0.46 ? 'blue' : 'tie');
+    if (started && !roundOver && newLeader !== 'tie' && newLeader !== currentLeader) {
+      currentLeader = newLeader;
+      audio.playTakeover(newLeader);
+      showBanner(
+        newLeader === 'red' ? '❤️ 红队反超 · 赛博电音接管舞台！' : '💙 蓝队反超 · 星空古典接管舞台！',
+        newLeader
+      );
     }
 
-    // 3. 子步物理积分与碰撞检测（防穿透）
-    var subSteps = 2;
-    var subDt = dt / subSteps;
-    var gravity = 285;
+    // 同步顶部比分板 UI
+    var redPct = Math.round(displayRedRatio * 100);
+    var bluePct = 100 - redPct;
+    bluePctEl.textContent = bluePct + '%';
+    redPctEl.textContent = redPct + '%';
+    barBlue.style.width = bluePct + '%';
+    barRed.style.width = redPct + '%';
+    barClash.style.left = bluePct + '%';
+    timerEl.textContent = Math.ceil(timeLeft) + 's';
 
-    for (var oi = orbs.length - 1; oi >= 0; oi--) {
-      var o = orbs[oi];
-      if (o.cooldown > 0) o.cooldown -= dt;
-
-      for (var step = 0; step < subSteps; step++) {
-        o.vy += gravity * subDt;
-        o.x += o.vx * subDt;
-        o.y += o.vy * subDt;
-
-        // 左右边界轻弹
-        if (o.x < 24) { o.x = 24; o.vx = Math.abs(o.vx) * 0.85; }
-        if (o.x > W - 24) { o.x = W - 24; o.vx = -Math.abs(o.vx) * 0.85; }
-
-        for (var si = 0; si < segList.length; si++) {
-          var seg = segList[si];
-          if (o.cooldown > 0 && o.lastHitId === seg.ref.uid) continue;
-          var hit = closestPointOnSegment(o.x, o.y, seg.x1, seg.y1, seg.x2, seg.y2);
-          if (hit.dist <= o.r + 3.5) {
-            handleCollision(o, seg.ref, hit, seg.x2 - seg.x1, seg.y2 - seg.y1);
-            break;
-          }
-        }
-      }
-
-      o.trail.push({ x: o.x, y: o.y });
-      if (o.trail.length > 16) o.trail.shift();
-
-      if (o.y > H + 30 || o.y < -80) {
-        orbs.splice(oi, 1);
-      }
+    if (displayRedRatio > 0.54) {
+      leadBadge.textContent = '🔥 当前主导曲风：赛博电音（CYBER ELECTRO）';
+      leadBadge.style.color = '#ff5c8a';
+    } else if (displayRedRatio < 0.46) {
+      leadBadge.textContent = '✨ 当前主导曲风：星空古典（CELESTIAL CLASSICAL）';
+      leadBadge.style.color = '#5ceeff';
+    } else {
+      leadBadge.textContent = '⚡ 势均力敌 · 古典与电音激烈交锋中';
+      leadBadge.style.color = '#ffd479';
     }
 
-    // ==================== 渲染画面 ====================
-    ctx.fillStyle = '#040610';
-    ctx.fillRect(0, 0, W, H);
+    // ==================== 绘制全景红蓝战线画布 ====================
+    var clashX = (1 - displayRedRatio) * W;
+    clashShake *= Math.exp(-dt * 12);
+    var sx = (Math.random() - 0.5) * clashShake;
+    var sy = (Math.random() - 0.5) * clashShake;
 
-    var bg = ctx.createRadialGradient(W * 0.5, H * 0.42, 30, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
-    bg.addColorStop(0, scaleKey === 'night' ? 'rgba(80, 52, 160, 0.16)' : (scaleKey === 'dream' ? 'rgba(52, 210, 190, 0.14)' : 'rgba(59, 240, 255, 0.13)'));
-    bg.addColorStop(0.6, 'rgba(18, 22, 58, 0.10)');
-    bg.addColorStop(1, 'rgba(4, 6, 16, 0)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(sx, sy);
 
-    // 星空
-    for (var stI = 0; stI < stars.length; stI++) {
-      var st = stars[stI];
-      var al = st.a * (0.55 + 0.45 * Math.sin(tSec * st.sp + st.ph));
-      ctx.fillStyle = 'rgba(218, 238, 255, ' + al.toFixed(3) + ')';
+    // 左侧 💙 星空古典领地
+    var gBlue = ctx.createLinearGradient(0, 0, clashX, H);
+    gBlue.addColorStop(0, '#040b1f');
+    gBlue.addColorStop(0.6, '#071b3d');
+    gBlue.addColorStop(1, '#082c59');
+    ctx.fillStyle = gBlue;
+    ctx.fillRect(-20, -20, clashX + 20, H + 40);
+
+    // 右侧 ❤️ 赛博电音领地
+    var gRed = ctx.createLinearGradient(clashX, 0, W, H);
+    gRed.addColorStop(0, '#3a0720');
+    gRed.addColorStop(0.5, '#24051a');
+    gRed.addColorStop(1, '#0e0412');
+    ctx.fillStyle = gRed;
+    ctx.fillRect(clashX, -20, W - clashX + 20, H + 40);
+
+    // 左侧古典飘浮星尘光波
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, clashX, H);
+    ctx.clip();
+    for (var i = 0; i < 42; i++) {
+      var bx = ((i * 97 + tSec * 22) % Math.max(100, W));
+      var by = (Math.sin(i * 1.7 + tSec * 0.7) * 0.42 + 0.5) * H;
+      ctx.fillStyle = 'rgba(110, 235, 255, ' + (0.18 + 0.18 * Math.sin(tSec * 2 + i)).toFixed(2) + ')';
       ctx.beginPath();
-      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.arc(bx, by, 1.5 + (i % 3), 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
 
-    // 顶部三个发光星尘落球口
-    for (var ei = 0; ei < EMITTERS.length; ei++) {
-      emitterGlow[ei] = Math.max(0, emitterGlow[ei] - dt * 2.2);
-      var ex = EMITTERS[ei] * W;
-      var ey = H * 0.11;
-      var eg = emitterGlow[ei];
-      ctx.save();
-      ctx.strokeStyle = 'rgba(59, 240, 255, ' + (0.28 + eg * 0.65).toFixed(2) + ')';
-      ctx.lineWidth = 1.5 + eg * 2;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 11 + eg * 7, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.globalAlpha = 0.5 + eg * 0.5;
-      ctx.beginPath();
-      ctx.arc(ex, ey, 3.5 + eg * 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+    // 右侧电音赛博脉冲斜网格
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clashX, 0, W - clashX, H);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 42, 109, 0.14)';
+    ctx.lineWidth = 1;
+    var gridGap = 48;
+    var offset = (tSec * 60) % gridGap;
+    for (var gx = clashX - offset; gx < W + gridGap; gx += gridGap) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
     }
-
-    // 绘制所有观众的发光弹性琴弦
-    ctx.lineCap = 'round';
-    for (var di = 0; di < segList.length; di++) {
-      var sg = segList[di];
-      var ref = sg.ref;
-      var sdx = sg.x2 - sg.x1, sdy = sg.y2 - sg.y1;
-      var slen = Math.hypot(sdx, sdy) || 1;
-      var snx = -sdy / slen, sny = sdx / slen;
-      var vibOffset = Math.sin(ref.vibPhase) * ref.vibAmp;
-      var ctrlX = sg.cx + snx * vibOffset;
-      var ctrlY = sg.cy + sny * vibOffset;
-
-      // 外霓虹辉光
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = ref.color;
-      ctx.shadowColor = ref.color;
-      ctx.shadowBlur = 14 + ref.glow * 22;
-      ctx.globalAlpha = 0.45 + ref.glow * 0.55;
-      ctx.lineWidth = 4 + ref.glow * 4;
-      ctx.beginPath();
-      ctx.moveTo(sg.x1, sg.y1);
-      ctx.quadraticCurveTo(ctrlX, ctrlY, sg.x2, sg.y2);
-      ctx.stroke();
-
-      // 炽白细弦芯
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#ffffff';
-      ctx.globalAlpha = 0.72 + ref.glow * 0.28;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(sg.x1, sg.y1);
-      ctx.quadraticCurveTo(ctrlX, ctrlY, sg.x2, sg.y2);
-      ctx.stroke();
-
-      // 两端晶体锚点
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = ref.color;
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-      ctx.arc(sg.x1, sg.y1, 4.2, 0, Math.PI * 2);
-      ctx.arc(sg.x2, sg.y2, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // 琴弦标签：编号 + 实时音高（如 #27 · A5）
-      var midiLbl = window.STRING_AUDIO.midiToName(window.STRING_AUDIO.lengthToMidi(ref.lenNorm, scaleKey));
-      ctx.font = '700 11px -apple-system, sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      ctx.textAlign = 'center';
-      ctx.fillText(ref.tag + ' · ' + midiLbl, sg.cx, sg.cy + 20);
+    for (var gy = offset; gy < H + gridGap; gy += gridGap) {
+      ctx.beginPath(); ctx.moveTo(clashX, gy); ctx.lineTo(W, gy); ctx.stroke();
     }
+    ctx.restore();
 
-    // 绘制下落与连锁弹射的能量球
-    for (var bi = 0; bi < orbs.length; bi++) {
-      var ob = orbs[bi];
+    // 中央「双面声波战线」动态波动光柱
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var waveGlow = ctx.createLinearGradient(clashX - 80, 0, clashX + 80, 0);
+    waveGlow.addColorStop(0, 'rgba(0, 229, 255, 0)');
+    waveGlow.addColorStop(0.45, 'rgba(0, 229, 255, 0.35)');
+    waveGlow.addColorStop(0.5, 'rgba(255, 255, 255, 0.78)');
+    waveGlow.addColorStop(0.55, 'rgba(255, 42, 109, 0.35)');
+    waveGlow.addColorStop(1, 'rgba(255, 42, 109, 0)');
+    ctx.fillStyle = waveGlow;
+    ctx.fillRect(clashX - 80, 0, 160, H);
+
+    // 随节拍跳动的中央能量频谱线
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = displayRedRatio > 0.5 ? '#ff2a6d' : '#00e5ff';
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    for (var wy = 0; wy <= H; wy += 16) {
+      var amp = 10 + Math.sin(wy * 0.025 + tSec * 8) * 10 + Math.cos(wy * 0.06 - tSec * 14) * 6 + clashShake * 0.9;
+      var wx = clashX + Math.sin(wy * 0.04 + tSec * 12) * amp;
+      if (wy === 0) ctx.moveTo(wx, wy);
+      else ctx.lineTo(wx, wy);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 两侧巨型背景水印文字（强化视觉阵营感）
+    ctx.save();
+    ctx.font = '900 ' + Math.round(Math.min(W * 0.055, 68)) + 'px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    if (clashX > W * 0.24) {
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
+      ctx.fillText('CLASSICAL', clashX * 0.5, H * 0.54);
+    }
+    if (W - clashX > W * 0.24) {
+      ctx.fillStyle = 'rgba(255, 42, 109, 0.16)';
+      ctx.fillText('ELECTRO', clashX + (W - clashX) * 0.5, H * 0.54);
+    }
+    ctx.restore();
+
+    // 冲向中央战线的观众能量光束（带编号！）
+    for (var bi = beams.length - 1; bi >= 0; bi--) {
+      var bm = beams[bi];
+      bm.tx = clashX;
+      bm.t += dt * bm.speed;
+      if (bm.t >= 1) {
+        spawnClashSparks(clashX, bm.ty, bm.color, bm.isSuper ? 22 : 7);
+        beams.splice(bi, 1);
+        continue;
+      }
+      var curX = bm.sx + (bm.tx - bm.sx) * bm.t;
+      var curY = bm.sy + (bm.ty - bm.sy) * bm.t;
+      var tailT = Math.max(0, bm.t - (bm.isSuper ? 0.26 : 0.14));
+      var tailX = bm.sx + (bm.tx - bm.sx) * tailT;
+      var tailY = bm.sy + (bm.ty - bm.sy) * tailT;
+
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (var ti = 1; ti < ob.trail.length; ti++) {
-        var fr = ti / ob.trail.length;
-        ctx.strokeStyle = ob.color;
-        ctx.globalAlpha = fr * (0.45 + Math.min(0.45, ob.chain * 0.12));
-        ctx.lineWidth = fr * (6 + Math.min(8, ob.chain * 1.8));
-        ctx.beginPath();
-        ctx.moveTo(ob.trail[ti - 1].x, ob.trail[ti - 1].y);
-        ctx.lineTo(ob.trail[ti].x, ob.trail[ti].y);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = ob.color;
-      ctx.shadowBlur = 18 + ob.chain * 6;
+      ctx.strokeStyle = bm.color;
+      ctx.shadowColor = bm.color;
+      ctx.shadowBlur = bm.isSuper ? 26 : 14;
+      ctx.lineWidth = bm.isSuper ? 10 : 4.5;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(curX, curY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(curX, curY, bm.isSuper ? 8 : 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+
+      ctx.font = (bm.isSuper ? '900 14px' : '700 11px') + ' -apple-system, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(bm.isSuper ? ('⚡' + bm.tag) : bm.tag, curX, curY - 12);
     }
 
-    // 涟漪、火花与浮现音名
-    for (var ri = ripples.length - 1; ri >= 0; ri--) {
-      var rp = ripples[ri];
-      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 7);
-      rp.a -= dt * 2.0;
-      if (rp.a <= 0) { ripples.splice(ri, 1); continue; }
-      ctx.strokeStyle = rp.color;
-      ctx.globalAlpha = rp.a;
-      ctx.lineWidth = 2;
+    // 战线撞击火花
+    for (var si = sparks.length - 1; si >= 0; si--) {
+      var sp = sparks[si];
+      sp.life += dt;
+      if (sp.life >= sp.maxLife) { sparks.splice(si, 1); continue; }
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      ctx.fillStyle = sp.color;
+      ctx.globalAlpha = 1 - sp.life / sp.maxLife;
       ctx.beginPath();
-      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-
-    for (var ki = sparks.length - 1; ki >= 0; ki--) {
-      var spk = sparks[ki];
-      spk.life += dt;
-      if (spk.life >= spk.maxLife) { sparks.splice(ki, 1); continue; }
-      spk.x += spk.vx * dt;
-      spk.y += spk.vy * dt;
-      spk.vy += 120 * dt;
-      ctx.fillStyle = spk.color;
-      ctx.globalAlpha = 1 - spk.life / spk.maxLife;
-      ctx.beginPath();
-      ctx.arc(spk.x, spk.y, spk.r, 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
     }
 
-    for (var ni = floatNotes.length - 1; ni >= 0; ni--) {
-      var fn = floatNotes[ni];
-      fn.life += dt;
-      if (fn.life >= fn.maxLife) { floatNotes.splice(ni, 1); continue; }
-      fn.y -= 32 * dt;
-      ctx.font = '800 14px -apple-system, sans-serif';
-      ctx.fillStyle = fn.color;
-      ctx.globalAlpha = 1 - fn.life / fn.maxLife;
-      ctx.textAlign = 'center';
-      ctx.fillText(fn.text, fn.x, fn.y);
-      ctx.globalAlpha = 1;
-    }
+    ctx.restore();
   }
 
   requestAnimationFrame(frame);
