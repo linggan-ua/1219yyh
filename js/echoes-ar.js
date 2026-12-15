@@ -1,7 +1,6 @@
 /**
- * 液态声塑 · MERCURY — 轻量独立 AR 底座（纯摄像头，零麦克风请求）
- * - 默认 AR.js 识别码锚定（含 650ms 防抖缓冲）
- * - 右上角可一键切入「预览」模式近距离把玩，扫到真码时自动无缝切回 AR 盯码
+ * 时光织音 · ECHOES — 轻量独立 AR 底座（纯摄像头，零麦克风）
+ * 默认 AR 盯码，支持右上角一键「预览」，扫到真码自动切回 AR 盯码
  */
 (function () {
   'use strict';
@@ -28,7 +27,6 @@
       this.markerEl = document.getElementById('ar-marker');
       this.stageRoot = document.getElementById('stage-root');
 
-      // iOS 显式声明 playback 走外放扬声器，音质不被录音通道压缩
       if (navigator.audioSession) {
         try { navigator.audioSession.type = 'playback'; } catch (e) {}
       }
@@ -55,7 +53,7 @@
       var camEl = this.sceneEl.querySelector('[camera]');
       if (!this.previewAnchor && camEl) {
         this.previewAnchor = new THREE.Group();
-        this.previewAnchor.position.set(0, 0, -3.55);
+        this.previewAnchor.position.set(0, 0, -3.75);
         camEl.object3D.add(this.previewAnchor);
       }
 
@@ -91,22 +89,22 @@
       var btnPrev = document.getElementById('btn-preview');
       if (btnPrev) {
         btnPrev.addEventListener('click', function () {
-          window.MERCURY_AUDIO.init();
+          window.ECHOES_AUDIO.init();
           self.setPreviewMode(!self.previewMode);
         });
       }
       var retLink = document.getElementById('reticle-preview');
       if (retLink) {
         retLink.addEventListener('click', function () {
-          window.MERCURY_AUDIO.init();
+          window.ECHOES_AUDIO.init();
           self.setPreviewMode(true);
         });
       }
       var btnMute = document.getElementById('btn-mute');
       if (btnMute) {
         btnMute.addEventListener('click', function () {
-          var next = !window.MERCURY_AUDIO.muted;
-          window.MERCURY_AUDIO.setMuted(next);
+          var next = !window.ECHOES_AUDIO.muted;
+          window.ECHOES_AUDIO.setMuted(next);
           btnMute.classList.toggle('on', next);
           btnMute.textContent = next ? '已静音' : '声音';
         });
@@ -114,8 +112,8 @@
       var startPreview = document.getElementById('start-preview-btn');
       if (startPreview) {
         startPreview.addEventListener('click', function () {
-          window.MERCURY_AUDIO.init();
-          window.MERCURY_AUDIO.playBloomChord(0.5);
+          window.ECHOES_AUDIO.init();
+          window.ECHOES_AUDIO.playEcho(4, 0.55);
           var ov = document.getElementById('start-overlay');
           if (ov) ov.classList.add('hidden');
           self.setPreviewMode(true);
@@ -215,7 +213,7 @@
       var gate = document.getElementById('tap-gate');
       if (gate) {
         gate.addEventListener('click', function () {
-          window.MERCURY_AUDIO.init();
+          window.ECHOES_AUDIO.init();
           self._openCamera();
         });
       }
@@ -286,8 +284,8 @@
       if (!btn) return;
       btn.addEventListener('click', function () {
         if (btn.disabled) return;
-        window.MERCURY_AUDIO.init();
-        window.MERCURY_AUDIO.playBloomChord(0.45);
+        window.ECHOES_AUDIO.init();
+        window.ECHOES_AUDIO.playEcho(4, 0.5);
         btn.disabled = true;
         btn.textContent = '正在启动镜头';
         self.pendingStart = true;
@@ -314,7 +312,7 @@
     }
   };
 
-  window.MERCURY_AR = ar;
+  window.ECHOES_AR = ar;
 
   (function boot() {
     var scene = document.querySelector('a-scene');

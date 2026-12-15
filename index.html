@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<title>液态声塑 · MERCURY — 生命之歌</title>
+<title>时光织音 · ECHOES — 生命之歌</title>
 <script>
 (function () {
   var path = location.pathname;
@@ -18,12 +18,12 @@
   document.head.appendChild(base);
 })();
 </script>
-<link rel="stylesheet" href="css/mercury.css?v=1">
+<link rel="stylesheet" href="css/echoes.css?v=1">
 <script src="aframe.min.js"></script>
 <script src="aframe-ar.js"></script>
-<script src="js/mercury-audio.js?v=1"></script>
-<script src="js/mercury-ar.js?v=1"></script>
-<script src="js/mercury-sculpture.js?v=1"></script>
+<script src="js/echoes-audio.js?v=1"></script>
+<script src="js/echoes-ar.js?v=1"></script>
+<script src="js/echoes-scene.js?v=1"></script>
 </head>
 <body>
 
@@ -38,7 +38,7 @@
   <a-marker id="ar-marker" min-confidence="0.1" smooth="true" smooth-count="7" smooth-tolerance="0.01" smooth-threshold="2"
             type="pattern" url="assets/patterns/pattern-concert-note.patt" emitevents="true" size="1">
     <a-entity id="stage-root" rotation="-90 0 0" position="0 0.55 0" scale="1.2 1.2 1.2">
-      <a-entity mercury-sculpture></a-entity>
+      <a-entity echoes-constellation></a-entity>
     </a-entity>
   </a-marker>
 
@@ -67,11 +67,17 @@
   </div>
 
   <div class="hud-bottom">
-    <div id="whisper-hint" class="whisper-hint">触碰滑动以塑形声音 · 长按松手释放和声</div>
-    <div class="mode-bar">
-      <button type="button" class="mode-tab active" data-mode="obsidian">黑曜</button>
-      <button type="button" class="mode-tab" data-mode="aurum">鎏金</button>
-      <button type="button" class="mode-tab" data-mode="prism">棱镜</button>
+    <div id="whisper-hint" class="whisper-hint">轻触空间落子成弦 · 节点按节拍循环织音</div>
+    <div class="dock-row">
+      <div class="mode-bar">
+        <button type="button" class="mode-tab active" data-mode="dawn">晨曦</button>
+        <button type="button" class="mode-tab" data-mode="nocturne">午夜</button>
+        <button type="button" class="mode-tab" data-mode="cosmos">星海</button>
+      </div>
+      <div class="mode-bar">
+        <button type="button" class="mode-tab" id="btn-demo">示范</button>
+        <button type="button" class="mode-tab" id="btn-clear">清空</button>
+      </div>
     </div>
   </div>
 
@@ -79,10 +85,20 @@
     <div class="start-kicker">生命之歌 · AI 交互音乐会 — 第二章</div>
 
     <div class="start-center">
-      <div class="mercury-emblem" aria-hidden="true"></div>
-      <h1 class="start-title">液态声塑</h1>
-      <div class="start-en">MERCURY · ACOUSTIC SCULPTURE</div>
-      <p class="start-desc">对准舞台识别码，以指尖触碰并揉捏悬浮于空中的液态金属，实时塑形属于你的声音与波纹。</p>
+      <div class="echo-emblem" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <circle class="emblem-ring" cx="50" cy="50" r="44" stroke-dasharray="3 4"/>
+          <circle class="emblem-ring" cx="50" cy="50" r="28"/>
+          <polygon class="emblem-lines" points="26,64 46,24 76,48 52,76"/>
+          <circle class="emblem-node" cx="26" cy="64" r="2.6"/>
+          <circle class="emblem-node" cx="46" cy="24" r="2.6"/>
+          <circle class="emblem-node" cx="76" cy="48" r="2.6"/>
+          <circle class="emblem-node" cx="52" cy="76" r="2.6"/>
+        </svg>
+      </div>
+      <h1 class="start-title">时光织音</h1>
+      <div class="start-en">ECHOES · SPATIAL STRING SEQUENCER</div>
+      <p class="start-desc">对准舞台识别码，在空间中轻点落下回声光点。光弦相连成星图，随时间循环交织出属于你的极简乐句。</p>
     </div>
 
     <div class="start-footer">
