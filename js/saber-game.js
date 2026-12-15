@@ -852,7 +852,7 @@
           try { navigator.vibrate(isPerfect ? 14 : 8); } catch (e) {}
         }
 
-        window.SABER_AUDIO.playSliceHit(this.combo, isPerfect);
+        window.SABER_AUDIO.playNoteHit(b, this.combo, isPerfect);
         showJudge(sx, sy, isPerfect ? ('PERFECT +' + pts) : ('GOOD +' + pts), isPerfect ? 'perfect' : 'good');
         this._spawnCutHalves(b.mesh.position, hex, ux, uy);
         this._spawnSparks(b.mesh.position, hex, isPerfect ? 20 : 12);
@@ -960,6 +960,9 @@
         color: spec.color,
         dir: spec.dir,
         hitTime: spec.hitTime,
+        midi: spec.midi,
+        noteDur: spec.noteDur,
+        isDrop: spec.isDrop,
         x: x,
         y: y,
         z: SPAWN_Z,
@@ -1115,6 +1118,7 @@
           this.blockGroup.remove(b.mesh);
           this.blocks.splice(i, 1);
           this.combo = 0;
+          window.SABER_AUDIO.notifyMiss();
           this._syncScoreHud();
         }
       }

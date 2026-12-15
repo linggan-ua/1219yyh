@@ -1,10 +1,10 @@
 /**
- * AR 光剑切音块 v4 — 100% 浏览器 Web Audio API 实时合成音频引擎
- * - 零外部音频下载、点击即秒响、离线/弱网演唱会现场 100% 稳定
- * - 实时多轨合成（Stereo Delay 空间混响 + 动态压缩总线 + 双失谐滤波主奏 + 温暖和弦铺底 + 电子鼓组）：
- *     1) 《星弦卡农 · CYBER CANON》(116 BPM · D大调电音卡农)
- *     2) 《欢乐超频 · ODE TO FUTURE》(124 BPM · C大调赛博欢乐颂)
- * - 硬件级 AudioContext.currentTime 时钟 + 120ms 前瞻调度器，与 3D 音块位置完全零漂移同步
+ * AR 光剑切音块 v5 — 「玩法驱动音乐 + 曲谱智能随机」实时 Web Audio 演奏引擎
+ * - 玩法决定音乐：
+ *     1) 背景仅播放稳健的节拍骨架伴奏（鼓组 + 贝斯 + 柔和和弦铺底），并随玩家当前连击能量动态增减电钢琶音与滤波亮度；
+ *     2) 主旋律完全由玩家切开音块实时演奏出来！切中即刻奏响该拍真实的双失谐立体声主奏乐句，漏砍/切错则主旋律空缺哑火、伴奏瞬间收暗。
+ * - 曲谱每局随机、音乐始终正常悦耳：
+ *     每局开局按 Beat Saber Flow 顺手流状态机随机编排轨道、高低层与挥砍方向，但每个音块严格绑定《星弦卡农》/《欢乐超频》的真实乐句音高与时值。
  */
 (function () {
   'use strict';
@@ -13,28 +13,30 @@
     return 440 * Math.pow(2, (midi - 69) / 12);
   }
 
-  // 两首旋律优美、辨识度极高的实时合成编曲（22 小节，每小节 8 个八分音符 = 176 步）
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
   // 1) 《星弦卡农》D Major: D - A - Bm - F#m - G - D - G - A
   var CANON_CHORDS = [
-    [50, 62, 66, 69], // D
-    [45, 57, 61, 64], // A
-    [47, 59, 62, 66], // Bm
-    [42, 54, 57, 61], // F#m
-    [43, 55, 59, 62], // G
-    [50, 62, 66, 69], // D
-    [43, 55, 59, 62], // G
-    [45, 57, 61, 64]  // A
+    [50, 62, 66, 69],
+    [45, 57, 61, 64],
+    [47, 59, 62, 66],
+    [42, 54, 57, 61],
+    [43, 55, 59, 62],
+    [50, 62, 66, 69],
+    [43, 55, 59, 62],
+    [45, 57, 61, 64]
   ];
-  // 卡农经典旋律（每小节 4 拍，按八分音符索引 0..7，0 表示休止/延音）
   var CANON_MELODY_A = [
-    [78, 0, 0, 0, 76, 0, 0, 0], // F#5 - E5
-    [74, 0, 0, 0, 73, 0, 0, 0], // D5 - C#5
-    [71, 0, 0, 0, 69, 0, 0, 0], // B4 - A4
-    [71, 0, 0, 0, 73, 0, 0, 0], // B4 - C#5
-    [74, 0, 78, 0, 81, 0, 79, 0], // D5 F#5 A5 G5
-    [78, 0, 74, 0, 78, 0, 76, 0], // F#5 D5 F#5 E5
-    [74, 0, 71, 0, 74, 0, 78, 0], // D5 B4 D5 F#5
-    [76, 0, 73, 0, 76, 0, 81, 0]  // E5 C#5 E5 A5
+    [78, 0, 0, 0, 76, 0, 0, 0],
+    [74, 0, 0, 0, 73, 0, 0, 0],
+    [71, 0, 0, 0, 69, 0, 0, 0],
+    [71, 0, 0, 0, 73, 0, 0, 0],
+    [74, 0, 78, 0, 81, 0, 79, 0],
+    [78, 0, 74, 0, 78, 0, 76, 0],
+    [74, 0, 71, 0, 74, 0, 78, 0],
+    [76, 0, 73, 0, 76, 0, 81, 0]
   ];
   var CANON_MELODY_DROP = [
     [78, 0, 74, 78, 81, 0, 79, 78],
@@ -49,24 +51,24 @@
 
   // 2) 《欢乐超频》C Major: C - G - Am - Em - F - C - F - G
   var ODE_CHORDS = [
-    [48, 60, 64, 67], // C
-    [43, 55, 59, 62], // G
-    [45, 57, 60, 64], // Am
-    [40, 52, 55, 59], // Em
-    [41, 53, 57, 60], // F
-    [48, 60, 64, 67], // C
-    [41, 53, 57, 60], // F
-    [43, 55, 59, 62]  // G
+    [48, 60, 64, 67],
+    [43, 55, 59, 62],
+    [45, 57, 60, 64],
+    [40, 52, 55, 59],
+    [41, 53, 57, 60],
+    [48, 60, 64, 67],
+    [41, 53, 57, 60],
+    [43, 55, 59, 62]
   ];
   var ODE_MELODY_A = [
-    [76, 0, 76, 0, 77, 0, 79, 0], // E E F G
-    [79, 0, 77, 0, 76, 0, 74, 0], // G F E D
-    [72, 0, 72, 0, 74, 0, 76, 0], // C C D E
-    [76, 0, 0, 74, 74, 0, 0, 0],  // E. D D
-    [76, 0, 76, 0, 77, 0, 79, 0], // E E F G
-    [79, 0, 77, 0, 76, 0, 74, 0], // G F E D
-    [72, 0, 72, 0, 74, 0, 76, 0], // C C D E
-    [74, 0, 0, 72, 72, 0, 0, 0]   // D. C C
+    [76, 0, 76, 0, 77, 0, 79, 0],
+    [79, 0, 77, 0, 76, 0, 74, 0],
+    [72, 0, 72, 0, 74, 0, 76, 0],
+    [76, 0, 0, 74, 74, 0, 0, 0],
+    [76, 0, 76, 0, 77, 0, 79, 0],
+    [79, 0, 77, 0, 76, 0, 74, 0],
+    [72, 0, 72, 0, 74, 0, 76, 0],
+    [74, 0, 0, 72, 72, 0, 0, 0]
   ];
   var ODE_MELODY_DROP = [
     [76, 0, 76, 79, 77, 0, 79, 81],
@@ -90,8 +92,7 @@
       dropEndBar: 20,
       chords: CANON_CHORDS,
       melodyA: CANON_MELODY_A,
-      melodyDrop: CANON_MELODY_DROP,
-      hitFreqs: [587.33, 739.99, 880.00, 1174.66] // D5, F#5, A5, D6
+      melodyDrop: CANON_MELODY_DROP
     },
     ode: {
       id: 'ode',
@@ -103,15 +104,16 @@
       dropEndBar: 22,
       chords: ODE_CHORDS,
       melodyA: ODE_MELODY_A,
-      melodyDrop: ODE_MELODY_DROP,
-      hitFreqs: [523.25, 659.25, 783.99, 1046.50] // C5, E5, G5, C6
+      melodyDrop: ODE_MELODY_DROP
     }
   };
 
   var engine = {
     ctx: null,
     master: null,
-    musicBus: null,
+    backingBus: null,
+    backingFilter: null,
+    leadBus: null,
     sfxBus: null,
     delaySend: null,
     noiseBuf: null,
@@ -123,7 +125,10 @@
     endedNaturally: false,
     onEnded: null,
 
-    // 精确前瞻调度状态
+    // 由玩家连击表现实时驱动的动态音乐能量 (0.0 ~ 1.0)
+    performanceEnergy: 0.25,
+    currentCombo: 0,
+
     startCtxTime: 0,
     pauseOffset: 0,
     nextStepIdx: 0,
@@ -138,44 +143,55 @@
         var ctx = new Ctx();
         this.ctx = ctx;
 
-        // 动态母带压缩器，防止多声部叠加爆音并提升响度饱满度
         var comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -14;
+        comp.threshold.value = -13;
         comp.knee.value = 18;
         comp.ratio.value = 4;
         comp.attack.value = 0.005;
         comp.release.value = 0.16;
 
         this.master = ctx.createGain();
-        this.master.gain.value = this.muted ? 0.0001 : 0.92;
+        this.master.gain.value = this.muted ? 0.0001 : 0.94;
         comp.connect(this.master);
         this.master.connect(ctx.destination);
 
-        this.musicBus = ctx.createGain();
-        this.musicBus.gain.value = 0.78;
-        this.musicBus.connect(comp);
+        // 伴奏总线（带动态低通滤波器：漏切时短暂收暗，高连击时通透明亮）
+        this.backingFilter = ctx.createBiquadFilter();
+        this.backingFilter.type = 'lowpass';
+        this.backingFilter.frequency.value = 3200;
 
+        this.backingBus = ctx.createGain();
+        this.backingBus.gain.value = 0.68;
+        this.backingBus.connect(this.backingFilter);
+        this.backingFilter.connect(comp);
+
+        // 玩家演奏主奏总线（饱满明亮，直接站在混音最前方）
+        this.leadBus = ctx.createGain();
+        this.leadBus.gain.value = 0.96;
+        this.leadBus.connect(comp);
+
+        // 刀光/瞬态音效总线
         this.sfxBus = ctx.createGain();
-        this.sfxBus.gain.value = 0.96;
+        this.sfxBus.gain.value = 0.85;
         this.sfxBus.connect(comp);
 
-        // 立体声空间延迟混响总线（让实时合成器立刻拥有音乐厅空间感）
+        // 立体声空间延迟混响（让玩家切出来的每一个主旋律音符都有音乐厅余韵）
         var dL = ctx.createDelay(1.0);
         var dR = ctx.createDelay(1.0);
-        dL.delayTime.value = 0.258;
-        dR.delayTime.value = 0.387;
+        dL.delayTime.value = 0.255;
+        dR.delayTime.value = 0.382;
 
         var fbL = ctx.createGain();
         var fbR = ctx.createGain();
-        fbL.gain.value = 0.34;
-        fbR.gain.value = 0.32;
+        fbL.gain.value = 0.36;
+        fbR.gain.value = 0.34;
 
         var damp = ctx.createBiquadFilter();
         damp.type = 'lowpass';
-        damp.frequency.value = 2600;
+        damp.frequency.value = 2800;
 
         var wet = ctx.createGain();
-        wet.gain.value = 0.26;
+        wet.gain.value = 0.30;
 
         this.delaySend = ctx.createGain();
         this.delaySend.gain.value = 1.0;
@@ -186,12 +202,10 @@
         fbL.connect(dR);
         dR.connect(fbR);
         fbR.connect(dL);
-
         dL.connect(wet);
         dR.connect(wet);
-        wet.connect(this.musicBus);
+        wet.connect(comp);
 
-        // 1 秒高质量白噪声缓冲（供军鼓、踩镲与等离子剑气使用）
         var len = ctx.sampleRate;
         this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
         var ch = this.noiseBuf.getChannelData(0);
@@ -234,62 +248,155 @@
     setMuted: function (m) {
       this.muted = !!m;
       if (this.master && this.ctx) {
-        this.master.gain.setTargetAtTime(this.muted ? 0.0001 : 0.92, this.ctx.currentTime, 0.03);
+        this.master.gain.setTargetAtTime(this.muted ? 0.0001 : 0.94, this.ctx.currentTime, 0.03);
       }
     },
 
-    /** 生成整首曲目的精确谱面数组 [{ hitTime, lane, row, color, dir }] */
+    /** 玩家连击动态更新伴奏亮度与织体丰满度 */
+    setPerformanceCombo: function (combo) {
+      this.currentCombo = Math.max(0, combo || 0);
+      this.performanceEnergy = Math.min(1, 0.2 + this.currentCombo / 14);
+      if (this.backingFilter && this.ctx) {
+        var targetHz = 1600 + this.performanceEnergy * 4600;
+        this.backingFilter.frequency.setTargetAtTime(targetHz, this.ctx.currentTime, 0.14);
+      }
+    },
+
+    /** 漏切或错切时：该拍主旋律空缺，伴奏短暂收暗提示断拍 */
+    notifyMiss: function () {
+      this.currentCombo = 0;
+      this.performanceEnergy = 0.12;
+      if (this.backingFilter && this.ctx) {
+        var now = this.ctx.currentTime;
+        this.backingFilter.frequency.cancelScheduledValues(now);
+        this.backingFilter.frequency.setTargetAtTime(620, now, 0.04);
+        this.backingFilter.frequency.setTargetAtTime(1900, now + 0.26, 0.28);
+      }
+    },
+
+    /**
+     * 每局智能随机生成曲谱（轨道 / 高度 / 顺手流方向随机，但每个音块严格绑定真实乐句音高！）
+     * - 保证每次重开都是全新走位挑战，且切中后演奏出的始终是完整悦耳的正常音乐！
+     */
     generateBeatmap: function (trackKey, difficulty) {
       var tr = TRACKS[trackKey] || TRACKS.canon;
-      var beat = 60 / tr.bpm;
-      var chart = [];
-      var totalBeats = tr.bars * 4;
+      var stepDur = (60 / tr.bpm) * 0.5; // 1 个八分音符秒数
+      var totalSteps = tr.bars * 8;
+      var rawEvents = [];
 
-      // 从第 1.5 小节（第 6 拍）开始出块，最后 1 小节自然收尾
-      for (var b = 6; b < totalBeats - 4; b += 0.5) {
-        var bar = Math.floor(b / 4);
-        var inBar = b - bar * 4;
-        var isHalf = Math.abs(inBar - Math.round(inBar)) > 0.1;
-        var isBuild = bar >= tr.buildStartBar && bar < tr.dropStartBar;
+      // 1. 提取曲目第 1.5 小节至倒数第 1.5 小节的真实旋律事件表
+      for (var s = 12; s < totalSteps - 10; s++) {
+        var bar = Math.floor(s / 8);
+        var inBar = s % 8;
         var isDrop = bar >= tr.dropStartBar && bar < tr.dropEndBar;
+        var melTable = isDrop ? tr.melodyDrop : tr.melodyA;
+        var midi = melTable[bar % melTable.length][inBar];
 
-        if (difficulty === 'casual') {
-          if (isHalf) continue;
-          if (isBuild && inBar !== 0 && inBar !== 2) continue;
-          if (!isDrop && (inBar !== 0 && inBar !== 2)) continue;
-
-          var idx = Math.round(b);
-          var isRight = (idx % 2) === 1;
-          var color = isRight ? 'cyan' : 'pink';
-          var lane = isRight ? 2 : 0;
-          var row = (idx % 4 === 2) ? 1 : 0;
-          var dirs = ['down', 'any', isRight ? 'right' : 'left', 'any'];
-          chart.push({
-            hitTime: b * beat,
-            lane: lane,
-            row: row,
-            color: color,
-            dir: dirs[idx % 4],
-            spawned: false
-          });
-        } else {
-          if (isHalf && !(isDrop && (Math.abs(inBar - 1.5) < 0.05 || Math.abs(inBar - 3.5) < 0.05))) continue;
-          var stepIdx = Math.round(b * 2);
-          var lanes = [0, 2, 1, 2, 0, 1];
-          var ln = lanes[stepIdx % lanes.length];
-          var col = ln === 0 ? 'pink' : (ln === 2 ? 'cyan' : (stepIdx % 2 === 0 ? 'cyan' : 'pink'));
-          var rw = (stepIdx % 3 === 0) ? 1 : 0;
-          var proDirs = ['down', 'up', 'left', 'right', 'down', 'any'];
-          chart.push({
-            hitTime: b * beat,
-            lane: ln,
-            row: rw,
-            color: col,
-            dir: proDirs[stepIdx % proDirs.length],
-            spawned: false
-          });
+        // 畅爽模式：保留四分主拍上的核心旋律音符（若高潮可偶尔带入切分点）
+        // 大师模式：保留全部真实主旋律八分音符！
+        if (midi <= 0) {
+          // 某些长音休止小节若主拍空缺，大师模式可在强拍补一颗和弦引导音保持律动
+          if (difficulty === 'pro' && (inBar === 0 || inBar === 4)) {
+            var ch = tr.chords[bar % tr.chords.length];
+            midi = ch[1 + (bar % 2)] + 12;
+          } else {
+            continue;
+          }
+        } else if (difficulty === 'casual') {
+          var isOffEighth = (inBar % 2 === 1);
+          if (isOffEighth) continue;
+          // 非高潮段如果 4 个四分拍全满，随机稀疏化保留核心乐句，避免手忙脚乱
+          if (!isDrop && (inBar === 2 || inBar === 6) && Math.random() < 0.32) continue;
         }
+
+        rawEvents.push({
+          step: s,
+          hitTime: s * stepDur,
+          midi: midi,
+          isDrop: isDrop
+        });
       }
+
+      // 2. 计算每颗音符到下一颗音符的自然延音时值，让演奏连贯好听
+      for (var i = 0; i < rawEvents.length; i++) {
+        var nextT = (i + 1 < rawEvents.length) ? rawEvents[i + 1].hitTime : (rawEvents[i].hitTime + stepDur * 2.5);
+        var gap = nextT - rawEvents[i].hitTime;
+        rawEvents[i].noteDur = Math.max(stepDur * 1.15, Math.min(stepDur * 3.8, gap * 1.12));
+      }
+
+      // 3. Beat Saber Flow 顺手流随机编排器（每局独立随机生成！）
+      var chart = [];
+      var lastDirByColor = { pink: 'up', cyan: 'up' };
+      var lastSide = Math.random() < 0.5 ? 0 : 1; // 0=左粉, 1=右青
+      var sameSideStreak = 0;
+      var phraseMode = pick(['alternate', 'wave', 'mirror']);
+
+      // 顺手方向转移表：避免连续两次同向别扭硬拗，保证手腕挥砍行云流水
+      var FLOW_NEXT = {
+        down: ['up', 'left', 'right', 'any'],
+        up: ['down', 'left', 'right', 'any'],
+        left: ['right', 'down', 'up', 'any'],
+        right: ['left', 'down', 'up', 'any'],
+        any: ['down', 'up', 'left', 'right']
+      };
+
+      for (var k = 0; k < rawEvents.length; k++) {
+        var ev = rawEvents[k];
+
+        // 每 8 颗音块随机切换一次空间编排风格（左右交替 / 阶梯波浪 / 镜像呼应）
+        if (k % 8 === 0) {
+          phraseMode = pick(['alternate', 'wave', 'mirror']);
+        }
+
+        var useRight;
+        if (phraseMode === 'alternate') {
+          useRight = (sameSideStreak >= 1) ? (lastSide === 0) : (Math.random() < 0.75 ? (lastSide === 0) : (lastSide === 1));
+        } else if (phraseMode === 'wave') {
+          useRight = (sameSideStreak >= 2) ? (lastSide === 0) : (Math.random() < 0.5 ? (lastSide === 1) : (lastSide === 0));
+        } else {
+          useRight = (k % 4 < 2) ? (lastSide === 0) : (lastSide === 1);
+          if (sameSideStreak >= 2) useRight = (lastSide === 0);
+        }
+
+        var sideIdx = useRight ? 1 : 0;
+        if (sideIdx === lastSide) sameSideStreak++;
+        else { lastSide = sideIdx; sameSideStreak = 1; }
+
+        var color = useRight ? 'cyan' : 'pink';
+        var lane;
+        if (difficulty === 'casual') {
+          // 畅爽模式以左/右双轨为主，偶尔随机切入中轨增加趣味
+          lane = (Math.random() < 0.16) ? 1 : (useRight ? 2 : 0);
+        } else {
+          // 大师模式三轨自由随机游走
+          lane = (Math.random() < 0.32) ? 1 : (useRight ? 2 : 0);
+        }
+
+        // 高低层随旋律音高起伏 + 随机扰动（音高高时倾向于上层，符合音乐空间直觉！）
+        var highBias = ev.midi >= 77 ? 0.65 : 0.30;
+        var row = Math.random() < highBias ? 1 : 0;
+
+        // 按 Flow 状态机随机挑选顺手方向
+        var prevDir = lastDirByColor[color];
+        var pool = FLOW_NEXT[prevDir] || ['down', 'up', 'any'];
+        var dir = pick(pool);
+        // 畅爽模式适当多一点万能圆点，上手更轻松
+        if (difficulty === 'casual' && Math.random() < 0.22) dir = 'any';
+        lastDirByColor[color] = dir;
+
+        chart.push({
+          hitTime: ev.hitTime,
+          midi: ev.midi,
+          noteDur: ev.noteDur,
+          isDrop: ev.isDrop,
+          lane: lane,
+          row: row,
+          color: color,
+          dir: dir,
+          spawned: false
+        });
+      }
+
       return chart;
     },
 
@@ -298,6 +405,7 @@
       if (trackKey && TRACKS[trackKey]) this.trackKey = trackKey;
       this.stopSong();
       this.endedNaturally = false;
+      this.setPerformanceCombo(0);
 
       if (!ctx) return;
       this.pauseOffset = 0;
@@ -350,12 +458,11 @@
       }
     },
 
-    /** 140ms 硬件时钟前瞻调度器：零卡顿、精准卡拍 */
     _tickScheduler: function () {
       if (!this.playing || this.paused || !this.ctx) return;
 
       var tr = this.getTrack();
-      var stepDur = (60 / tr.bpm) * 0.5; // 每步 = 1 个八分音符
+      var stepDur = (60 / tr.bpm) * 0.5;
       var totalSteps = tr.bars * 8;
       var songTime = this.getSongTime();
 
@@ -373,78 +480,154 @@
         if (stepSongTime > songTime + lookaheadSec) break;
         var when = this.startCtxTime + (stepSongTime - this.pauseOffset);
         if (when >= this.ctx.currentTime - 0.03) {
-          this._renderStep(tr, this.nextStepIdx, Math.max(this.ctx.currentTime, when), stepDur);
+          this._renderBackingStep(tr, this.nextStepIdx, Math.max(this.ctx.currentTime, when), stepDur);
         }
         this.nextStepIdx++;
       }
     },
 
-    /** 实时合成单步乐器编排（和弦 Pad + 电钢琶音 + 滤波主旋律 + 贝斯 + 电子鼓） */
-    _renderStep: function (tr, stepIdx, t, stepDur) {
+    /**
+     * 背景仅演奏「节拍与和声骨架伴奏」：
+     * - 绝不替玩家偷放主旋律（主旋律必须靠挥剑切开音块亲手奏响！）
+     * - 伴奏织体会随着玩家连击表现动态升级：连击越高，电钢琶音与滚奏贝斯越丰满！
+     */
+    _renderBackingStep: function (tr, stepIdx, t, stepDur) {
       var bar = Math.floor(stepIdx / 8);
-      var inBar = stepIdx % 8; // 0..7
+      var inBar = stepIdx % 8;
       var chord = tr.chords[bar % tr.chords.length];
       var isIntro = bar < 2;
       var isBuild = bar >= tr.buildStartBar && bar < tr.dropStartBar;
       var isDrop = bar >= tr.dropStartBar && bar < tr.dropEndBar;
       var isOutro = bar >= tr.bars - 2;
+      var energy = this.performanceEnergy;
 
-      // 1. 温暖和弦铺底（每小节首拍触发，高潮带律动脉冲）
+      // 1. 柔和和弦铺底（始终提供清晰调性归属感）
       if (inBar === 0) {
-        this._synthPad(chord, t, stepDur * 7.8, isDrop ? 0.11 : 0.085);
+        this._synthPad(chord, t, stepDur * 7.8, 0.065 + energy * 0.04);
       }
 
-      // 2. 清脆水晶电钢/竖琴琶音（贯穿全曲营造精致听感）
-      if (!isOutro) {
+      // 2. 动态加花电钢琶音（连击 >= 4 时随玩法解锁，让编曲越砍越华丽！）
+      if (!isOutro && (isIntro || this.currentCombo >= 4)) {
         var arpNote = chord[1 + (inBar % 3)] + (inBar >= 4 ? 12 : 0);
-        this._synthPluck(mtof(arpNote), t, stepDur * 1.4, isDrop ? 0.10 : 0.075);
+        this._synthPluck(mtof(arpNote), t, stepDur * 1.3, isIntro ? 0.06 : (0.045 + energy * 0.055));
       }
 
-      // 3. 浑厚合成贝斯（第 2 小节进入）
+      // 3. 稳健节拍低音贝斯
       if (bar >= 1 && !isOutro) {
         var bassMidi = chord[0];
-        if (isDrop) {
-          // 高潮强力八分音符滚动贝斯（偶拍低八度、奇拍高八度）
-          this._synthBass(mtof(inBar % 2 === 0 ? bassMidi : bassMidi + 12), t, stepDur * 0.88, 0.22);
-        } else if (inBar === 0 || inBar === 3 || inBar === 4 || inBar === 6) {
-          this._synthBass(mtof(bassMidi), t, stepDur * 1.6, 0.17);
+        if (isDrop && this.currentCombo >= 4) {
+          this._synthBass(mtof(inBar % 2 === 0 ? bassMidi : bassMidi + 12), t, stepDur * 0.85, 0.16 + energy * 0.06);
+        } else if (inBar === 0 || inBar === 4) {
+          this._synthBass(mtof(bassMidi), t, stepDur * 1.8, 0.15);
         }
       }
 
-      // 4. 主旋律双失谐滤波 Lead（第 2 小节起登场）
-      if (bar >= 2 && !isOutro) {
-        var melTable = isDrop ? tr.melodyDrop : tr.melodyA;
-        var melMidi = melTable[bar % melTable.length][inBar];
-        if (melMidi > 0) {
-          this._synthLead(mtof(melMidi), t, stepDur * (isDrop ? 1.55 : 2.1), isDrop ? 0.19 : 0.14, isDrop);
-        }
-      }
-
-      // 5. 电子鼓组（底鼓 + 军鼓 + 滚奏过渡 + 踩镲）
-      if (!isIntro && !isOutro) {
-        // 底鼓 Four-on-the-floor
-        if (isBuild) {
-          // 过渡段加速滚鼓
+      // 4. 清晰电子鼓节拍骨架（为玩家提供精准的卡拍律动）
+      if (!isOutro) {
+        if (isIntro) {
+          // 前奏轻拍节拍器提示准备入场
+          if (inBar % 2 === 0) this._synthHat(t, 0.055);
+        } else if (isBuild) {
           if (bar === tr.dropStartBar - 1 || inBar % 2 === 0) {
-            this._synthKick(t, 0.34);
-            this._synthSnare(t, 0.12 + (inBar / 8) * 0.14);
+            this._synthKick(t, 0.30);
+            this._synthSnare(t, 0.10 + (inBar / 8) * 0.12);
           }
         } else {
-          if (inBar % 2 === 0) this._synthKick(t, isDrop ? 0.44 : 0.34);
-          if (inBar === 2 || inBar === 6) this._synthSnare(t, isDrop ? 0.24 : 0.16);
-          if (inBar % 2 === 1) this._synthHat(t, isDrop ? 0.11 : 0.065);
-          if (isDrop && inBar % 2 === 0) this._synthHat(t, 0.045);
+          if (inBar % 2 === 0) this._synthKick(t, isDrop ? 0.38 : 0.30);
+          if (inBar === 2 || inBar === 6) this._synthSnare(t, isDrop ? 0.20 : 0.14);
+          if (inBar % 2 === 1) this._synthHat(t, 0.055 + energy * 0.05);
         }
       }
     },
 
-    /** 柔和立体声和弦 Pad */
+    /**
+     * 核心「玩法决定音乐」：玩家挥剑切中音块时，实时奏响该拍真实的立体声主旋律音符！
+     */
+    playNoteHit: function (blk, combo, isPerfect) {
+      var ctx = this.init();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var midi = (blk && blk.midi) ? blk.midi : 74;
+      var dur = (blk && blk.noteDur) ? blk.noteDur : 0.55;
+      var freq = mtof(midi);
+
+      this.setPerformanceCombo(combo);
+
+      // 1. 饱满立体的双失谐主旋律 Lead（PERFECT 通透明亮，GOOD 柔和完整）
+      var flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.Q.value = isPerfect ? 1.8 : 1.1;
+      flt.frequency.setValueAtTime(isPerfect ? 5400 : 2600, now);
+      flt.frequency.exponentialRampToValueAtTime(isPerfect ? 1600 : 950, now + dur);
+
+      var vol = isPerfect ? 0.28 : 0.20;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.01);
+      g.gain.setValueAtTime(vol * 0.80, now + dur * 0.52);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.06);
+
+      flt.connect(g);
+      g.connect(this.leadBus);
+      g.connect(this.delaySend);
+
+      var detunes = [-7, 7];
+      for (var i = 0; i < detunes.length; i++) {
+        var o = ctx.createOscillator();
+        o.type = (blk && blk.isDrop) ? 'sawtooth' : 'triangle';
+        o.frequency.setValueAtTime(freq, now);
+        o.detune.setValueAtTime(detunes[i], now);
+        o.connect(flt);
+        o.start(now);
+        o.stop(now + dur + 0.08);
+      }
+
+      // 2. 清透钢琴泛音起音（赋予每个砍出的音符极强打击演奏颗粒感）
+      var bell = ctx.createOscillator();
+      var bg = ctx.createGain();
+      bell.type = 'sine';
+      // 高连击 (combo >= 8) 且 PERFECT 时叠加高八度星光泛音！
+      bell.frequency.setValueAtTime((combo >= 8 && isPerfect) ? freq * 2 : freq, now);
+      bg.gain.setValueAtTime(isPerfect ? 0.16 : 0.09, now);
+      bg.gain.exponentialRampToValueAtTime(0.0001, now + Math.min(0.28, dur));
+      bell.connect(bg);
+      bg.connect(this.leadBus);
+      bg.connect(this.delaySend);
+      bell.start(now);
+      bell.stop(now + 0.30);
+
+      // 3. 克制清脆的激光切裂瞬态 + 低频打击感
+      if (this.noiseBuf) {
+        var nSrc = ctx.createBufferSource();
+        nSrc.buffer = this.noiseBuf;
+        var bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(4400, now);
+        bp.Q.value = 1.8;
+        var ng = ctx.createGain();
+        ng.gain.setValueAtTime(isPerfect ? 0.20 : 0.12, now);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+        nSrc.connect(bp); bp.connect(ng); ng.connect(this.sfxBus);
+        nSrc.start(now); nSrc.stop(now + 0.06);
+      }
+
+      var sub = ctx.createOscillator();
+      var sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(195, now);
+      sub.frequency.exponentialRampToValueAtTime(52, now + 0.048);
+      sg.gain.setValueAtTime(0.22, now);
+      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      sub.connect(sg); sg.connect(this.sfxBus);
+      sub.start(now); sub.stop(now + 0.065);
+    },
+
     _synthPad: function (chordMidis, t, dur, vol) {
       var ctx = this.ctx;
       var flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(1450, t);
-      flt.frequency.exponentialRampToValueAtTime(750, t + dur);
+      flt.frequency.setValueAtTime(1300, t);
+      flt.frequency.exponentialRampToValueAtTime(680, t + dur);
 
       var g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
@@ -453,7 +636,7 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       flt.connect(g);
-      g.connect(this.musicBus);
+      g.connect(this.backingBus);
       g.connect(this.delaySend);
 
       for (var i = 1; i < chordMidis.length; i++) {
@@ -467,19 +650,11 @@
       }
     },
 
-    /** 清透电钢/竖琴拨弦 Pluck */
     _synthPluck: function (freq, t, dur, vol) {
       var ctx = this.ctx;
       var o = ctx.createOscillator();
       o.type = 'triangle';
       o.frequency.setValueAtTime(freq, t);
-
-      var o2 = ctx.createOscillator();
-      o2.type = 'sine';
-      o2.frequency.setValueAtTime(freq * 2, t);
-
-      var g2 = ctx.createGain();
-      g2.gain.value = 0.22;
 
       var g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
@@ -487,16 +662,13 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       o.connect(g);
-      o2.connect(g2);
-      g2.connect(g);
-      g.connect(this.musicBus);
+      g.connect(this.backingBus);
       g.connect(this.delaySend);
 
-      o.start(t); o.stop(t + dur + 0.02);
-      o2.start(t); o2.stop(t + dur + 0.02);
+      o.start(t);
+      o.stop(t + dur + 0.02);
     },
 
-    /** 饱满低通合成 Bass */
     _synthBass: function (freq, t, dur, vol) {
       var ctx = this.ctx;
       var o = ctx.createOscillator();
@@ -505,9 +677,9 @@
 
       var flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.Q.value = 2.2;
-      flt.frequency.setValueAtTime(920, t);
-      flt.frequency.exponentialRampToValueAtTime(190, t + dur * 0.85);
+      flt.Q.value = 2.0;
+      flt.frequency.setValueAtTime(840, t);
+      flt.frequency.exponentialRampToValueAtTime(180, t + dur * 0.85);
 
       var g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
@@ -516,41 +688,10 @@
 
       o.connect(flt);
       flt.connect(g);
-      g.connect(this.musicBus);
+      g.connect(this.backingBus);
 
       o.start(t);
       o.stop(t + dur + 0.02);
-    },
-
-    /** 宽阔双失谐 Supersaw 滤波主旋律 Lead */
-    _synthLead: function (freq, t, dur, vol, bright) {
-      var ctx = this.ctx;
-      var flt = ctx.createBiquadFilter();
-      flt.type = 'lowpass';
-      flt.Q.value = 1.6;
-      flt.frequency.setValueAtTime(bright ? 4800 : 2800, t);
-      flt.frequency.exponentialRampToValueAtTime(bright ? 1500 : 980, t + dur);
-
-      var g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(vol, t + 0.014);
-      g.gain.setValueAtTime(vol * 0.78, t + dur * 0.55);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-      flt.connect(g);
-      g.connect(this.musicBus);
-      g.connect(this.delaySend);
-
-      var detunes = [-8, 8];
-      for (var i = 0; i < detunes.length; i++) {
-        var o = ctx.createOscillator();
-        o.type = bright ? 'sawtooth' : 'triangle';
-        o.frequency.setValueAtTime(freq, t);
-        o.detune.setValueAtTime(detunes[i], t);
-        o.connect(flt);
-        o.start(t);
-        o.stop(t + dur + 0.03);
-      }
     },
 
     _synthKick: function (t, vol) {
@@ -558,11 +699,11 @@
       var o = ctx.createOscillator();
       var g = ctx.createGain();
       o.type = 'sine';
-      o.frequency.setValueAtTime(148, t);
+      o.frequency.setValueAtTime(145, t);
       o.frequency.exponentialRampToValueAtTime(44, t + 0.09);
       g.gain.setValueAtTime(vol, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
-      o.connect(g); g.connect(this.musicBus);
+      o.connect(g); g.connect(this.backingBus);
       o.start(t); o.stop(t + 0.21);
     },
 
@@ -573,11 +714,11 @@
       n.buffer = this.noiseBuf;
       var flt = ctx.createBiquadFilter();
       flt.type = 'highpass';
-      flt.frequency.value = 1100;
+      flt.frequency.value = 1150;
       var g = ctx.createGain();
       g.gain.setValueAtTime(vol, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
-      n.connect(flt); flt.connect(g); g.connect(this.musicBus);
+      n.connect(flt); flt.connect(g); g.connect(this.backingBus);
       n.start(t); n.stop(t + 0.14);
     },
 
@@ -592,11 +733,10 @@
       var g = ctx.createGain();
       g.gain.setValueAtTime(vol, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-      n.connect(flt); flt.connect(g); g.connect(this.musicBus);
+      n.connect(flt); flt.connect(g); g.connect(this.backingBus);
       n.start(t); n.stop(t + 0.05);
     },
 
-    /** 光剑等离子挥砍破空音效 */
     playWhoosh: function (isRight) {
       var ctx = this.init();
       if (!ctx || !this.noiseBuf) return;
@@ -608,68 +748,27 @@
       flt.Q.value = 3.2;
       var baseF = isRight ? 480 : 380;
       flt.frequency.setValueAtTime(baseF, now);
-      flt.frequency.exponentialRampToValueAtTime(baseF * 3.5, now + 0.06);
-      flt.frequency.exponentialRampToValueAtTime(baseF * 1.2, now + 0.14);
+      flt.frequency.exponentialRampToValueAtTime(baseF * 3.4, now + 0.055);
+      flt.frequency.exponentialRampToValueAtTime(baseF * 1.2, now + 0.13);
       var g = ctx.createGain();
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.14, now + 0.025);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
       src.connect(flt); flt.connect(g); g.connect(this.sfxBus);
-      src.start(now); src.stop(now + 0.16);
-    },
-
-    /** 清脆 Beat Saber 斩击瞬态（激光切裂 + 低频重击 + 纯净同调晶音） */
-    playSliceHit: function (combo, isPerfect) {
-      var ctx = this.init();
-      if (!ctx) return;
-      var now = ctx.currentTime;
-      var freqs = this.getTrack().hitFreqs;
-      var freq = freqs[combo % freqs.length];
-
-      if (this.noiseBuf) {
-        var nSrc = ctx.createBufferSource();
-        nSrc.buffer = this.noiseBuf;
-        var bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(4200, now);
-        bp.Q.value = 1.6;
-        var ng = ctx.createGain();
-        ng.gain.setValueAtTime(isPerfect ? 0.28 : 0.18, now);
-        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
-        nSrc.connect(bp); bp.connect(ng); ng.connect(this.sfxBus);
-        nSrc.start(now); nSrc.stop(now + 0.07);
-      }
-
-      var sub = ctx.createOscillator();
-      var sg = ctx.createGain();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime(210, now);
-      sub.frequency.exponentialRampToValueAtTime(55, now + 0.05);
-      sg.gain.setValueAtTime(0.28, now);
-      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
-      sub.connect(sg); sg.connect(this.sfxBus);
-      sub.start(now); sub.stop(now + 0.07);
-
-      var bell = ctx.createOscillator();
-      var bg = ctx.createGain();
-      bell.type = 'sine';
-      bell.frequency.setValueAtTime(freq * 2, now);
-      bg.gain.setValueAtTime(isPerfect ? 0.15 : 0.09, now);
-      bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
-      bell.connect(bg); bg.connect(this.sfxBus);
-      bell.start(now); bell.stop(now + 0.18);
+      src.start(now); src.stop(now + 0.15);
     },
 
     playBadCut: function () {
       var ctx = this.init();
       if (!ctx) return;
+      this.notifyMiss();
       var now = ctx.currentTime;
       var o = ctx.createOscillator();
       var g = ctx.createGain();
       o.type = 'sawtooth';
-      o.frequency.setValueAtTime(135, now);
-      o.frequency.exponentialRampToValueAtTime(62, now + 0.11);
-      g.gain.setValueAtTime(0.16, now);
+      o.frequency.setValueAtTime(130, now);
+      o.frequency.exponentialRampToValueAtTime(58, now + 0.11);
+      g.gain.setValueAtTime(0.14, now);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
       o.connect(g); g.connect(this.sfxBus);
       o.start(now); o.stop(now + 0.14);
