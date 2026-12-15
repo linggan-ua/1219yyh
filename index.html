@@ -2,189 +2,104 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>生命之歌 · 2.2 交互曲目 7 套精选 AR 方案体验</title>
-<style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; min-height: 100vh;
-    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
-    color: #fff;
-    background:
-      radial-gradient(circle at 14% 10%, rgba(255, 148, 214, .42) 0%, transparent 40%),
-      radial-gradient(circle at 86% 16%, rgba(114, 246, 255, .36) 0%, transparent 42%),
-      radial-gradient(circle at 50% 92%, rgba(255, 214, 110, .28) 0%, transparent 46%),
-      linear-gradient(160deg, #150b36 0%, #28155a 50%, #160c38 100%);
-    padding: 28px 16px 48px;
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>液态声塑 · MERCURY — 生命之歌</title>
+<script>
+(function () {
+  var path = location.pathname;
+  if (!path.endsWith('/')) {
+    if (/\.[^/.]+$/.test(path)) path = path.replace(/[^/]+$/, '');
+    else path += '/';
   }
-  .wrap { max-width: 960px; margin: 0 auto; }
-  .header { text-align: center; margin-bottom: 24px; }
-  .pill {
-    display: inline-block; padding: 5px 15px; border-radius: 999px;
-    background: rgba(255, 228, 152, .18); border: 1px solid rgba(255, 228, 152, .52);
-    color: #ffeaad; font-size: 12px; font-weight: 800; letter-spacing: .06em;
-  }
-  h1 {
-    margin: 12px 0 8px; font-size: clamp(24px, 5.5vw, 36px); font-weight: 900;
-    background: linear-gradient(180deg, #ffffff 0%, #ffe8fb 58%, #ffd788 100%);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  }
-  .sub { color: rgba(242, 232, 255, .86); font-size: 13.5px; margin: 0 auto; max-width: 640px; }
-
-  .marker-banner {
-    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-    margin: 22px 0 26px; padding: 18px 20px; border-radius: 24px;
-    background: rgba(255, 255, 255, .10);
-    border: 1.5px solid rgba(255, 232, 168, .44);
-    box-shadow: 0 18px 46px rgba(6, 2, 22, .42), inset 0 1px 0 rgba(255, 255, 255, .28);
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  }
-  .marker-thumb {
-    width: 88px; height: 88px; border-radius: 14px; background: #fff;
-    padding: 5px; flex: 0 0 88px; box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
-  }
-  .marker-thumb img { width: 100%; height: 100%; display: block; border-radius: 9px; }
-  .marker-info { flex: 1; min-width: 220px; }
-  .marker-info b { display: block; font-size: 15.5px; color: #ffe7a8; margin-bottom: 4px; }
-  .marker-info p { margin: 0 0 11px; font-size: 12.5px; color: rgba(255, 245, 255, .88); }
-  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center;
-    padding: 9px 15px; border-radius: 999px; text-decoration: none;
-    font-size: 12.5px; font-weight: 800; transition: transform .14s ease, box-shadow .2s ease;
-  }
-  .btn:active { transform: scale(.96); }
-  .btn-gold {
-    background: linear-gradient(135deg, #ffe480, #ffb054 52%, #ff78b0); color: #2a1050;
-    box-shadow: 0 8px 22px rgba(255, 134, 178, .38);
-  }
-  .btn-ghost {
-    background: rgba(255, 255, 255, .13); color: #fff4d4;
-    border: 1px solid rgba(255, 236, 185, .36);
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 16px;
-  }
-  .card {
-    display: flex; flex-direction: column;
-    padding: 20px 18px 18px; border-radius: 24px;
-    background: rgba(255, 255, 255, .09);
-    border: 1.5px solid rgba(255, 234, 255, .24);
-    box-shadow: 0 16px 40px rgba(7, 3, 24, .38), inset 0 1px 0 rgba(255, 255, 255, .22);
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  }
-  .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .num {
-    padding: 3px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 900;
-    background: linear-gradient(120deg, #ff70b5, #9466ff); color: #fff;
-  }
-  .cat { font-size: 11.5px; color: #ffe59e; font-weight: 700; }
-  .card h2 { margin: 0 0 7px; font-size: 19px; color: #fff; letter-spacing: .02em; }
-  .card p { margin: 0 0 16px; font-size: 12.8px; color: rgba(246, 238, 255, .88); flex: 1; line-height: 1.6; }
-  .card-actions { display: flex; gap: 8px; }
-  .card-actions .btn { flex: 1; padding: 10px 10px; }
-
-  .footer { text-align: center; margin-top: 28px; font-size: 12px; color: rgba(235, 224, 255, .66); }
-</style>
+  var base = document.createElement('base');
+  base.href = location.origin + path;
+  document.head.appendChild(base);
+})();
+</script>
+<link rel="stylesheet" href="css/mercury.css?v=1">
+<script src="aframe.min.js"></script>
+<script src="aframe-ar.js"></script>
+<script src="js/mercury-audio.js?v=1"></script>
+<script src="js/mercury-ar.js?v=1"></script>
+<script src="js/mercury-sculpture.js?v=1"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="header">
-    <span class="pill">《生命之歌 · AI 交互音乐会》 · 第二章 2.2 交互曲目</span>
-    <h1>7 套精选 AR 交互方案实机评测</h1>
-    <p class="sub">全部采用自定义 GLSL 着色器、摄影棚反射材质与音乐厅立体声混响合成器打造；共用同一张音符识别码，每页亦支持一键「免码 3D 预览」</p>
+
+<a-scene id="ar-scene"
+         embedded
+         keyboard-shortcuts="enterVR: false; exitVR: false"
+         device-orientation-permission-ui="enabled: false"
+         vr-mode-ui="enabled: false"
+         renderer="colorManagement: true; antialias: true;"
+         arjs="sourceType: webcam; debugUIEnabled: false; patternRatio: 0.5; cameraParametersUrl: assets/arjs/camera_para.dat; errorPopup: ar-error">
+
+  <a-marker id="ar-marker" min-confidence="0.1" smooth="true" smooth-count="7" smooth-tolerance="0.01" smooth-threshold="2"
+            type="pattern" url="assets/patterns/pattern-concert-note.patt" emitevents="true" size="1">
+    <a-entity id="stage-root" rotation="-90 0 0" position="0 0.55 0" scale="1.2 1.2 1.2">
+      <a-entity mercury-sculpture></a-entity>
+    </a-entity>
+  </a-marker>
+
+  <a-entity camera></a-entity>
+</a-scene>
+
+<div id="ui">
+  <div class="hud-top">
+    <div class="status-chip">
+      <span id="status-dot" class="status-dot"></span>
+      <span id="status-text">对准识别码</span>
+    </div>
+    <div class="hud-actions">
+      <button type="button" class="ghost-btn" id="btn-mute">声音</button>
+      <button type="button" class="ghost-btn" id="btn-preview">预览</button>
+    </div>
   </div>
 
-  <div class="marker-banner">
-    <div class="marker-thumb">
-      <img src="assets/patterns/pattern-concert-note.png" alt="共用 AR 音符识别码">
-    </div>
-    <div class="marker-info">
-      <b>🎯 7 套方案共用 AR 识别码</b>
-      <p>电脑/平板点「全屏展示识别码」，手机打开下方任意方案即可实测 AR 盯码；手边没第二块屏幕也可直接点卡片右侧「免码预览」近距离把玩 3D 细节。</p>
-      <div class="btn-row">
-        <a class="btn btn-gold" href="marker.html">全屏展示共用识别码</a>
-        <a class="btn btn-ghost" href="assets/patterns/pattern-concert-note.png" download="pattern-concert-note.png">下载高清识别码 PNG</a>
-      </div>
+  <div id="scan-reticle">
+    <span class="reticle-corner rc-tl"></span>
+    <span class="reticle-corner rc-tr"></span>
+    <span class="reticle-corner rc-bl"></span>
+    <span class="reticle-corner rc-br"></span>
+    <div class="reticle-text">对准舞台识别码</div>
+    <div class="reticle-preview-link" id="reticle-preview">无码预览</div>
+  </div>
+
+  <div class="hud-bottom">
+    <div id="whisper-hint" class="whisper-hint">触碰滑动以塑形声音 · 长按松手释放和声</div>
+    <div class="mode-bar">
+      <button type="button" class="mode-tab active" data-mode="obsidian">黑曜</button>
+      <button type="button" class="mode-tab" data-mode="aurum">鎏金</button>
+      <button type="button" class="mode-tab" data-mode="prism">棱镜</button>
     </div>
   </div>
 
-  <div class="grid">
-    <div class="card">
-      <div class="card-top"><span class="num">方案 #1</span><span class="cat">打破大屏次元壁</span></div>
-      <h2>🎯 AR 音符弹弓大炮</h2>
-      <p>前景鎏金 3D 弹弓拉拽蓄力 + 抛物线瞄准（也可直接点按直射），把音符炮弹射向舞台靶心与水晶星铃炸出五彩烟花与和弦，支持单发/三连/礼花炮。</p>
-      <div class="card-actions">
-        <a class="btn btn-gold" href="slingshot.html">📷 AR 盯码体验</a>
-        <a class="btn btn-ghost" href="slingshot.html?preview=1">👁️ 免码预览</a>
-      </div>
+  <div id="start-overlay" class="start-overlay">
+    <div class="start-kicker">生命之歌 · AI 交互音乐会 — 第二章</div>
+
+    <div class="start-center">
+      <div class="mercury-emblem" aria-hidden="true"></div>
+      <h1 class="start-title">液态声塑</h1>
+      <div class="start-en">MERCURY · ACOUSTIC SCULPTURE</div>
+      <p class="start-desc">对准舞台识别码，以指尖触碰并揉捏悬浮于空中的液态金属，实时塑形属于你的声音与波纹。</p>
     </div>
 
-    <div class="card">
-      <div class="card-top"><span class="num">方案 #2</span><span class="cat">打破大屏次元壁</span></div>
-      <h2>⚡ 大屏时空裂缝</h2>
-      <p>GLSL 次元流体星云 + 跳动电弧裂缝随舞台声浪张开，吐出 5 款精雕黄金/水晶迷你乐器，划过即沿金光飞入底部 Q 弹百宝袋并奏响旋律。</p>
-      <div class="card-actions">
-        <a class="btn btn-gold" href="rift.html">📷 AR 盯码体验</a>
-        <a class="btn btn-ghost" href="rift.html?preview=1">👁️ 免码预览</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-top"><span class="num">方案 #6</span><span class="cat">奇幻召唤奇观</span></div>
-      <h2>🌀 AR 魔法传送门</h2>
-      <p>260 颗切线飞溅火花 + 双层神圣几何符文环。点传送门依次跃出果冻外星宝、云翼竖琴、耳机波波怪等 5 位角色驻场演出与 360° 空翻独奏。</p>
-      <div class="card-actions">
-        <a class="btn btn-gold" href="portal.html">📷 AR 盯码体验</a>
-        <a class="btn btn-ghost" href="portal.html?preview=1">👁️ 免码预览</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-top"><span class="num">方案 #9</span><span class="cat">蓄力音爆奇观</span></div>
-      <h2>🕳️ 黑洞吸音器</h2>
-      <p>《星际穿越》卡冈图雅级引力透镜与相对论吸积盘，螺旋吞噬漫天音符；按住屏幕坍缩蓄力（音调持续攀升），松手引爆超新星彩虹九和弦！</p>
-      <div class="card-actions">
-        <a class="btn btn-gold" href="blackhole.html">📷 AR 盯码体验</a>
-        <a class="btn btn-ghost" href="blackhole.html?preview=1">👁️ 免码预览</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-top"><span class="num">方案 #11</span><span class="cat">呼应 2.1《一只熊一只鱼》</span></div>
-      <h2>🐻🐟 熊和鱼的奇幻乐队</h2>
-      <p>盲盒级精雕焦糖小熊架子鼓手 + 皇冠珊瑚小鱼彩虹水晶琴手同台！点小熊狂飙鼓点、点小鱼或 7 键彩虹琴空翻琶音，随现场重拍卡点蹦迪。</p>
-      <div class="card-actions">
-        <a class="btn btn-gold" href="bearfish.html">📷 AR 盯码体验</a>
-        <a class="btn btn-ghost" href="bearfish.html?preview=1">👁️ 免码预览</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-top"><span class="num">方案 #13</span><span class="cat">AI 机器人多轨交响</span></div>
-      <h2>🪄 迷你交响乐团指挥家</h2>
-      <p>5 台瓷白鎏金机器人乐手（定音鼓/大提琴/竖琴/长笛/钟琴）+ 16 步实时同步编曲引擎。点亮乐手自由配器，划出金色指挥棒光轨实时控速！</p>
-      <div class="card-actions">
-        <a class="btn btn-gold" href="orchestra.html">📷 AR 盯码体验</a>
-        <a class="btn btn-ghost" href="orchestra.html?preview=1">👁️ 免码预览</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-top"><span class="num">方案 #32</span><span class="cat">高爽感亲子街机</span></div>
-      <h2>🔨 AR 音符打地鼠</h2>
-      <p>6 洞鎏金紫晶街机音乐台 + 3D 星光魔法锤挥击！敲中糖果鼠/黄金皇冠鼠/耳机 DJ 鼠瞬间 Q 弹压扁冒金星并奏响旋律，舞台重鼓触发全员狂暴齐冒头！</p>
-      <div class="card-actions">
-        <a class="btn btn-gold" href="mole.html">📷 AR 盯码体验</a>
-        <a class="btn btn-ghost" href="mole.html?preview=1">👁️ 免码预览</a>
+    <div class="start-footer">
+      <button id="start-ar-btn" type="button">进入 AR 体验</button>
+      <div class="start-links">
+        <button type="button" id="start-preview-btn">免码预览</button>
+        <a href="marker.html">识别码</a>
       </div>
     </div>
   </div>
 
-  <div class="footer">纯静态 WebAR · GitHub Pages 离线运行 · 面向 3 岁+ 亲子观众零门槛体验</div>
+  <div id="tap-gate">
+    <div class="pill">轻触开启摄像头</div>
+    <div class="note">仅使用相机进行 AR 空间定位</div>
+  </div>
+  <div id="ar-error"></div>
 </div>
+
 </body>
 </html>
