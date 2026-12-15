@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>音浪星树 · 舞台大屏联动端</title>
+<link rel="stylesheet" href="css/tree.css?v=1">
+<script src="js/tree-net.js?v=1"></script>
+<script src="js/tree-audio.js?v=1"></script>
+</head>
+<body>
+
+<canvas id="stage-canvas"></canvas>
+
+<div class="stage-hud">
+  <div class="stage-top">
+    <div class="stage-brand">
+      <span class="stage-kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2</span>
+      <div class="stage-title">音浪星树 · ASTRAL TREE</div>
+    </div>
+
+    <div class="wake-panel">
+      <div class="wake-row">
+        <span class="wake-phase" id="wake-phase">I. 沉睡微风</span>
+        <span class="wake-pct" id="wake-pct">0%</span>
+      </div>
+      <div class="wake-bar"><div class="wake-fill" id="wake-fill"></div></div>
+      <div class="wake-milestones">
+        <span>微风</span>
+        <span>钢琴初醒 25%</span>
+        <span>弦乐织梦 55%</span>
+        <span>生命绽放 85%</span>
+      </div>
+    </div>
+
+    <div class="stage-right">
+      <div class="live-pill">
+        <span class="live-dot" id="net-dot"></span>
+        <span id="net-text">连接中…</span>
+        <span>·</span>
+        <span>在线 <b id="online-count">0</b></span>
+      </div>
+      <div class="ctrl-bar">
+        <button type="button" class="ctrl-btn" id="btn-sim">模拟观众齐射</button>
+        <button type="button" class="ctrl-btn" id="btn-qr">隐藏码</button>
+        <button type="button" class="ctrl-btn" id="btn-mute">音响</button>
+        <button type="button" class="ctrl-btn" id="btn-reset">重置唤醒</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 右下角扫码加入卡片（点击可放大/还原） -->
+<div class="qr-card" id="qr-card" title="点击放大/还原二维码">
+  <div class="qr-box"><img id="qr-img" alt="扫码加入"></div>
+  <div class="qr-label">微信/相机扫码发射星光</div>
+  <div class="qr-sub" id="room-label">ROOM: 1219</div>
+</div>
+
+<!-- 舞台开场解锁音频遮罩 -->
+<div class="stage-start-mask" id="stage-mask">
+  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏投影端</div>
+  <h1>音浪星树 · 全场齐射唤醒旋律</h1>
+  <p>全屏投影至舞台大屏并接入现场音响。观众扫描右下角二维码后，每次在手机上发射音符，大屏底部都会升起带专属编号的星光流弹飞向生命之树，共同解锁四层交响编曲直至 100% 生命绽放。</p>
+  <button type="button" class="primary-cta" id="btn-stage-start">开启舞台大屏与主音响</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var params = new URLSearchParams(location.search);
+  var room = params.get('room') || '1219';
+  document.getElementById('room-label').textContent = 'ROOM: ' + room + '（点此放大）';
+
+  // 自动生成指向当前同目录下 phone.html 的扫码二维码
+  var phoneUrl = new URL('phone.html?room=' + encodeURIComponent(room), location.href).href;
+  var qrImg = document.getElementById('qr-img');
+  qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=6&data=' + encodeURIComponent(phoneUrl);
+
+  var stageAudio = window.TREE_AUDIO.createStageAudio();
+  var canvas = document.getElementById('stage-canvas');
+  var ctx = canvas.getContext('2d');
+  var W = 1280, H = 720, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildTreeGeometry();
+    buildStars();
+  }
+
+  // ==================== 状态数据 ====================
+  var wake = 0.04;         // 0.0 ~ 1.0 全场旋律唤醒度
+  var displayWake = 0.04;
+  var bloomTimer = 0;      // 达到 100% 后的盛放光环计时
+  var totalShots = 0;
+  var simRunning = false;
+  var simInterval = null;
+
+  var seats = Object.create(null); // uid -> { tag, color, slotX, lastSeen, pulse }
+  var projectiles = [];            // 飞向星树的彩色流星光弹
+  var ripples = [];                // 命中涟漪
+  var petals = [];                 // 飘升的星光花瓣
+  var stars = [];
+  var branches = [];
+  var crownTargets = [];           // 树冠命中点集合
+
+  function buildStars() {
+    stars = [];
+    for (var i = 0; i < 120; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.82,
+        r: 0.6 + Math.random() * 1.7,
+        a: 0.2 + Math.random() * 0.65,
+        sp: 0.6 + Math.random() * 1.8,
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  /** 递归生成优雅的晶体「生命之树」骨架 */
+  function buildTreeGeometry() {
+    branches = [];
+    crownTargets = [];
+    var baseX = W * 0.5;
+    var baseY = H * 0.86;
+    var trunkLen = Math.min(W, H) * 0.21;
+
+    function grow(x, y, len, angle, depth, maxDepth, seed) {
+      var x2 = x + Math.cos(angle) * len;
+      var y2 = y + Math.sin(angle) * len;
+      branches.push({
+        x1: x, y1: y, x2: x2, y2: y2,
+        depth: depth, maxDepth: maxDepth,
+        glow: 0, hue: (seed * 37) % 360
+      });
+      if (depth >= maxDepth - 2) {
+        crownTargets.push({ x: x2, y: y2, energy: 0, color: '#3bf0ff', size: 3 + (maxDepth - depth) * 1.8 });
+      }
+      if (depth >= maxDepth) return;
+
+      var spread = 0.34 + (depth * 0.045);
+      var shrink = 0.72;
+      grow(x2, y2, len * shrink, angle - spread + Math.sin(seed) * 0.06, depth + 1, maxDepth, seed * 2 + 1);
+      grow(x2, y2, len * shrink, angle + spread + Math.cos(seed) * 0.06, depth + 1, maxDepth, seed * 2 + 2);
+      if (depth === 1 || depth === 3) {
+        grow(x2, y2, len * 0.76, angle + Math.sin(seed * 3) * 0.14, depth + 1, maxDepth, seed * 3 + 5);
+      }
+    }
+
+    grow(baseX, baseY, trunkLen, -Math.PI / 2, 0, 5, 1);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+
+  // ==================== 观众管理与光弹发射 ====================
+  function touchSeat(uid, tag, color, laneHint) {
+    var now = Date.now();
+    if (!seats[uid]) {
+      // 均匀分布在大屏底部星光席位弧线上
+      var hash = 0;
+      for (var i = 0; i < uid.length; i++) hash = (hash * 31 + uid.charCodeAt(i)) % 1000;
+      var normX = 0.12 + (hash / 1000) * 0.76;
+      seats[uid] = {
+        uid: uid,
+        tag: tag || ('#' + String((hash % 99) + 1).padStart(2, '0')),
+        color: color || '#3bf0ff',
+        normX: normX,
+        lastSeen: now,
+        pulse: 1
+      };
+    } else {
+      seats[uid].lastSeen = now;
+      seats[uid].pulse = 1;
+      if (tag) seats[uid].tag = tag;
+      if (color) seats[uid].color = color;
+    }
+    return seats[uid];
+  }
+
+  function spawnProjectile(uid, tag, color, lane) {
+    var seat = touchSeat(uid, tag, color, lane);
+    var sx = seat.normX * W;
+    var sy = H * 0.91 - Math.sin(seat.normX * Math.PI) * 26;
+    var target = crownTargets[Math.floor(Math.random() * crownTargets.length)] || { x: W * 0.5, y: H * 0.42 };
+
+    // 优雅弧线控制点
+    var cx = (sx + target.x) * 0.5 + (Math.random() - 0.5) * 140;
+    var cy = Math.min(sy, target.y) - 60 - Math.random() * 80;
+
+    projectiles.push({
+      sx: sx, sy: sy, cx: cx, cy: cy,
+      tx: target.x, ty: target.y, targetRef: target,
+      t: 0, speed: 1.15 + Math.random() * 0.35,
+      color: seat.color, tag: seat.tag, lane: lane || 0,
+      trail: []
+    });
+    totalShots++;
+  }
+
+  function onProjectileHit(p) {
+    // 提升全场唤醒度（单人也能流畅推高，多人齐射时动态阻尼防止 2 秒就满）
+    var onlineN = Math.max(1, Object.keys(seats).length);
+    var gain = Math.max(0.0055, 0.026 / Math.sqrt(onlineN));
+    wake = Math.min(1.0, wake + gain);
+
+    if (p.targetRef) {
+      p.targetRef.energy = 1.0;
+      p.targetRef.color = p.color;
+    }
+
+    // 点亮邻近树枝脉络
+    for (var i = 0; i < branches.length; i++) {
+      var b = branches[i];
+      var dist = Math.hypot(b.x2 - p.tx, b.y2 - p.ty);
+      if (dist < 130) b.glow = Math.min(1, b.glow + (1 - dist / 130) * 0.75);
+    }
+
+    ripples.push({ x: p.tx, y: p.ty, r: 6, maxR: 54 + wake * 42, color: p.color, a: 0.95 });
+
+    // 绽放飞舞星光花瓣
+    var count = wake >= 0.85 ? 6 : 3;
+    for (var k = 0; k < count; k++) {
+      if (petals.length > 260) break;
+      petals.push({
+        x: p.tx, y: p.ty,
+        vx: (Math.random() - 0.5) * 85,
+        vy: -28 - Math.random() * 68,
+        r: 2.2 + Math.random() * 3.4,
+        color: Math.random() < 0.25 ? '#ffd479' : p.color,
+        life: 0, maxLife: 1.4 + Math.random() * 1.4
+      });
+    }
+
+    stageAudio.playImpactChime(p.lane);
+  }
+
+  // ==================== 实时联动通信 ====================
+  var netDot = document.getElementById('net-dot');
+  var netText = document.getElementById('net-text');
+
+  var net = window.TREE_NET.createClient({
+    room: room,
+    role: 'stage',
+    onStatus: function (st) {
+      netDot.classList.toggle('online', st === 'online');
+      netText.textContent = st === 'online' ? '大屏在线' : (st === 'connecting' ? '连接通道…' : '重连中…');
+    },
+    onMessage: function (topic, data) {
+      if (!data) return;
+      if (topic === 'join') {
+        touchSeat(data.uid || 'anon', data.tag, data.color, 0);
+      } else if (topic === 'shoot') {
+        spawnProjectile(data.uid || 'anon', data.tag, data.color, data.lane || 0);
+      }
+    }
+  });
+  net.subscribe('join');
+  net.subscribe('shoot');
+  net.connect();
+
+  // 每 450ms 向全场观众手机广播当前大屏唤醒度与乐章阶段（手机端同步极光状态）
+  function getPhaseInfo(w) {
+    if (w >= 0.85) return { idx: 4, name: 'IV. 生命绽放 · SYMPHONY BLOOM', bloom: true };
+    if (w >= 0.55) return { idx: 3, name: 'III. 弦乐织梦', bloom: false };
+    if (w >= 0.25) return { idx: 2, name: 'II. 钢琴初醒', bloom: false };
+    return { idx: 1, name: 'I. 沉睡微风', bloom: false };
+  }
+
+  setInterval(function () {
+    // 清理 90 秒无心跳的离线席位
+    var now = Date.now();
+    var ks = Object.keys(seats);
+    for (var i = 0; i < ks.length; i++) {
+      if (now - seats[ks[i]].lastSeen > 90000) delete seats[ks[i]];
+    }
+    var onlineCount = Object.keys(seats).length;
+    document.getElementById('online-count').textContent = String(onlineCount);
+
+    var ph = getPhaseInfo(displayWake);
+    net.publish('state', {
+      wake: Math.round(displayWake * 100),
+      phase: ph.name,
+      bloom: ph.bloom,
+      online: onlineCount
+    });
+  }, 450);
+
+  // ==================== 导播控制按钮 ====================
+  document.getElementById('btn-stage-start').addEventListener('click', function () {
+    stageAudio.start();
+    document.getElementById('stage-mask').classList.add('hidden');
+  });
+
+  // 大屏也支持鼠标直接点击发射测试光弹
+  canvas.addEventListener('pointerdown', function (ev) {
+    stageAudio.start();
+    var palette = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5'];
+    var c = palette[Math.floor(Math.random() * palette.length)];
+    spawnProjectile('stage_click_' + Math.floor(ev.clientX / 40), 'HOST', c, Math.floor((ev.clientX / W) * 5));
+  });
+
+  var btnSim = document.getElementById('btn-sim');
+  btnSim.addEventListener('click', function () {
+    stageAudio.start();
+    simRunning = !simRunning;
+    btnSim.classList.toggle('on', simRunning);
+    btnSim.textContent = simRunning ? '停止模拟' : '模拟观众齐射';
+    if (simRunning) {
+      var palette = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
+      simInterval = setInterval(function () {
+        var idx = Math.floor(Math.random() * 28) + 1;
+        var uid = 'sim_' + idx;
+        var tag = '#' + String(idx).padStart(2, '0');
+        var col = palette[idx % palette.length];
+        spawnProjectile(uid, tag, col, Math.floor(Math.random() * 5));
+      }, 150);
+    } else if (simInterval) {
+      clearInterval(simInterval);
+      simInterval = null;
+    }
+  });
+
+  var qrCard = document.getElementById('qr-card');
+  qrCard.addEventListener('click', function () {
+    qrCard.classList.toggle('large');
+  });
+  var btnQr = document.getElementById('btn-qr');
+  btnQr.addEventListener('click', function () {
+    var hidden = qrCard.classList.toggle('hidden');
+    btnQr.textContent = hidden ? '显示码' : '隐藏码';
+  });
+
+  var btnMute = document.getElementById('btn-mute');
+  btnMute.addEventListener('click', function () {
+    var next = !stageAudio.isMuted();
+    stageAudio.setMuted(next);
+    btnMute.classList.toggle('on', next);
+    btnMute.textContent = next ? '已静音' : '音响';
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    wake = 0.04;
+    displayWake = 0.04;
+    bloomTimer = 0;
+    for (var i = 0; i < crownTargets.length; i++) crownTargets[i].energy = 0;
+  });
+
+  // ==================== 60fps 主渲染循环 ====================
+  var phaseEl = document.getElementById('wake-phase');
+  var pctEl = document.getElementById('wake-pct');
+  var fillEl = document.getElementById('wake-fill');
+  var lastTs = performance.now();
+
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    var tSec = ts * 0.001;
+
+    // 唤醒度极其缓慢地自然呼吸衰减（鼓励观众持续发射；满 100% 绽放后停留更久）
+    var decay = wake >= 0.92 ? 0.004 : 0.007;
+    wake = Math.max(0.04, wake - decay * dt);
+    displayWake += (wake - displayWake) * Math.min(1, dt * 4.5);
+    stageAudio.setEnergy(displayWake);
+
+    if (displayWake >= 0.85) bloomTimer += dt;
+    else bloomTimer = Math.max(0, bloomTimer - dt * 2);
+
+    var pct = Math.round(displayWake * 100);
+    var ph = getPhaseInfo(displayWake);
+    pctEl.textContent = pct + '%';
+    fillEl.style.width = pct + '%';
+    phaseEl.textContent = ph.name;
+    phaseEl.classList.toggle('bloom', ph.bloom);
+
+    // 1. 深空与极光星云背景
+    ctx.fillStyle = '#040610';
+    ctx.fillRect(0, 0, W, H);
+
+    var bgGlow = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.48, Math.max(W, H) * 0.65);
+    if (ph.bloom) {
+      bgGlow.addColorStop(0, 'rgba(255, 212, 121, 0.22)');
+      bgGlow.addColorStop(0.35, 'rgba(59, 240, 255, 0.16)');
+      bgGlow.addColorStop(0.7, 'rgba(130, 56, 200, 0.09)');
+    } else {
+      bgGlow.addColorStop(0, 'rgba(59, 240, 255, ' + (0.06 + displayWake * 0.16).toFixed(3) + ')');
+      bgGlow.addColorStop(0.45, 'rgba(42, 34, 110, ' + (0.08 + displayWake * 0.12).toFixed(3) + ')');
+    }
+    bgGlow.addColorStop(1, 'rgba(4, 6, 16, 0)');
+    ctx.fillStyle = bgGlow;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. 闪烁星空
+    for (var si = 0; si < stars.length; si++) {
+      var st = stars[si];
+      var alpha = st.a * (0.55 + 0.45 * Math.sin(tSec * st.sp + st.ph));
+      ctx.fillStyle = 'rgba(220, 240, 255, ' + alpha.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. 树冠背后神圣星环（随唤醒度展开旋转）
+    var ringR = Math.min(W, H) * (0.20 + displayWake * 0.11);
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.44);
+    ctx.rotate(tSec * (0.08 + displayWake * 0.22));
+    ctx.strokeStyle = ph.bloom
+      ? 'rgba(255, 212, 121, 0.36)'
+      : ('rgba(59, 240, 255, ' + (0.08 + displayWake * 0.24).toFixed(3) + ')');
+    ctx.lineWidth = 1.5 + displayWake * 1.5;
+    ctx.setLineDash([12, 16]);
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 4. 晶体「生命之树」分形枝干
+    ctx.lineCap = 'round';
+    var visibleDepth = 2 + displayWake * 3.5;
+    for (var bi = 0; bi < branches.length; bi++) {
+      var br = branches[bi];
+      br.glow = Math.max(0, br.glow - dt * 1.1);
+      var showK = Math.max(0.18, Math.min(1, visibleDepth - br.depth));
+      var lw = Math.max(1.2, (br.maxDepth - br.depth + 1) * 2.1);
+
+      ctx.strokeStyle = ph.bloom
+        ? ('rgba(255, 224, 152, ' + (0.35 + showK * 0.55).toFixed(2) + ')')
+        : ('rgba(' + Math.round(70 + br.glow * 185) + ', ' + Math.round(180 + displayWake * 65) + ', 255, ' + (0.24 + showK * 0.52 + br.glow * 0.35).toFixed(2) + ')');
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(br.x1, br.y1);
+      ctx.lineTo(br.x2, br.y2);
+      ctx.stroke();
+    }
+
+    // 5. 树冠发光星叶/花蕾（随唤醒度与光弹命中绽放）
+    for (var ci = 0; ci < crownTargets.length; ci++) {
+      var ct = crownTargets[ci];
+      ct.energy = Math.max(0, ct.energy - dt * 0.35);
+      var leafVis = Math.max(ct.energy, Math.max(0, (displayWake - 0.18) * 1.15));
+      if (leafVis <= 0.05) continue;
+      var rad = ct.size * (0.6 + leafVis * 1.15) * (0.9 + 0.1 * Math.sin(tSec * 3.2 + ci));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = ct.energy > 0.15 ? ct.color : (ph.bloom ? '#ffd479' : '#3bf0ff');
+      ctx.globalAlpha = Math.min(0.85, leafVis * 0.65);
+      ctx.beginPath();
+      ctx.arc(ct.x, ct.y, rad * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = Math.min(0.95, leafVis * 0.85);
+      ctx.beginPath();
+      ctx.arc(ct.x, ct.y, rad * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 6. 底部「全场观众星光席位弧线」
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.10, H * 0.91);
+    ctx.quadraticCurveTo(W * 0.5, H * 0.86, W * 0.90, H * 0.91);
+    ctx.stroke();
+
+    var seatKeys = Object.keys(seats);
+    for (var sk = 0; sk < seatKeys.length; sk++) {
+      var s = seats[seatKeys[sk]];
+      s.pulse = Math.max(0, s.pulse - dt * 2.4);
+      var sx = s.normX * W;
+      var sy = H * 0.91 - Math.sin(s.normX * Math.PI) * 26;
+      ctx.save();
+      ctx.fillStyle = s.color;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 12 + s.pulse * 16;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4 + s.pulse * 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 7. 飞向星树的彩色流星光弹（附带观众星标编号）
+    for (var pi = projectiles.length - 1; pi >= 0; pi--) {
+      var p = projectiles[pi];
+      p.t += dt * p.speed;
+      if (p.t >= 1) {
+        onProjectileHit(p);
+        projectiles.splice(pi, 1);
+        continue;
+      }
+      var u = 1 - p.t;
+      var px = u * u * p.sx + 2 * u * p.t * p.cx + p.t * p.t * p.tx;
+      var py = u * u * p.sy + 2 * u * p.t * p.cy + p.t * p.t * p.ty;
+      p.trail.push({ x: px, y: py });
+      if (p.trail.length > 14) p.trail.shift();
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var tr = 1; tr < p.trail.length; tr++) {
+        var frac = tr / p.trail.length;
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = frac * 0.8;
+        ctx.lineWidth = frac * 7;
+        ctx.beginPath();
+        ctx.moveTo(p.trail[tr - 1].x, p.trail[tr - 1].y);
+        ctx.lineTo(p.trail[tr].x, p.trail[tr].y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 显示观众专属星标编号（让观众抬头一眼在大屏上看到自己的光弹！）
+      ctx.font = '700 11px -apple-system, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.tag, px, py - 12);
+    }
+
+    // 8. 命中音浪涟漪与飘升花瓣
+    for (var ri = ripples.length - 1; ri >= 0; ri--) {
+      var rp = ripples[ri];
+      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 6.5);
+      rp.a -= dt * 1.9;
+      if (rp.a <= 0) { ripples.splice(ri, 1); continue; }
+      ctx.strokeStyle = rp.color;
+      ctx.globalAlpha = rp.a;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    for (var fi = petals.length - 1; fi >= 0; fi--) {
+      var pt = petals[fi];
+      pt.life += dt;
+      if (pt.life >= pt.maxLife) { petals.splice(fi, 1); continue; }
+      pt.x += pt.vx * dt + Math.sin(tSec * 2.5 + fi) * 18 * dt;
+      pt.y += pt.vy * dt;
+      var pa = 1 - pt.life / pt.maxLife;
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = pa * 0.85;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
