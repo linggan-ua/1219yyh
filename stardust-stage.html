@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>星尘吞噬 · 舞台大屏</title>
+<link rel="stylesheet" href="css/tree.css?v=5">
+<style>
+  .sd-banner {
+    position: fixed; left: 50%; top: 15%; z-index: 30;
+    transform: translate(-50%, -10px) scale(.9);
+    padding: 12px 34px; border-radius: 999px;
+    background: rgba(12, 16, 36, .9); border: 2px solid #ffd479; color: #fff;
+    font-size: clamp(20px, 3vw, 34px); font-weight: 900; letter-spacing: .1em;
+    box-shadow: 0 0 50px rgba(255, 212, 121, .55);
+    opacity: 0; pointer-events: none; white-space: nowrap;
+    transition: opacity .25s ease, transform .25s cubic-bezier(.16, .88, .3, 1.15);
+  }
+  .sd-banner.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .sd-title { position: fixed; left: 24px; top: 20px; z-index: 12; pointer-events: none; }
+  .sd-title .t { font-size: 22px; font-weight: 900; letter-spacing: .14em; color: #fff; text-shadow: 0 0 20px rgba(59, 240, 255, .6); }
+  .sd-title .s { font-size: 12px; letter-spacing: .1em; color: rgba(255, 255, 255, .7); margin-top: 2px; }
+  .sd-board {
+    position: fixed; left: 24px; bottom: 24px; z-index: 12; min-width: 210px;
+    padding: 12px 16px; border-radius: 16px; pointer-events: none;
+    background: rgba(10, 14, 30, .72); border: 1px solid var(--line); backdrop-filter: blur(14px);
+  }
+  .sd-board h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: .16em; color: var(--gold); }
+  .sd-board .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 2px 0; font-weight: 800; font-size: 14px; }
+  .sd-board .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+  .sd-style {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 12; pointer-events: none;
+    padding: 8px 20px; border-radius: 999px; background: rgba(10, 14, 30, .72); border: 1px solid var(--line);
+    font-size: 13px; font-weight: 800; letter-spacing: .12em;
+  }
+</style>
+<script src="js/tree-net.js?v=5"></script>
+<script src="js/stardust-audio.js?v=1"></script>
+</head>
+<body>
+<canvas id="stage-canvas"></canvas>
+
+<div class="sd-title">
+  <div class="t">✨ 星尘吞噬 ✨</div>
+  <div class="s">吃星尘变大 · 大球能吞掉小球 · 最大的是 👑 指挥家，决定音乐风格</div>
+</div>
+
+<div class="stage-hud" style="justify-content:flex-start;">
+  <div class="stage-top" style="justify-content:flex-end;">
+    <div class="stage-right">
+      <div class="live-pill">
+        <span class="live-dot" id="net-dot"></span>
+        <span id="net-text">连接中…</span>
+        <span>·</span>
+        <span>在场 <b id="cnt" style="color:#ffd479;">0</b></span>
+      </div>
+      <div class="ctrl-bar">
+        <button type="button" class="ctrl-btn" id="btn-sim">加 40 个模拟球</button>
+        <button type="button" class="ctrl-btn" id="btn-qr">隐藏码</button>
+        <button type="button" class="ctrl-btn" id="btn-mute">音响</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sd-banner" id="banner"></div>
+<div class="sd-board" id="board"><h4>🏆 排行榜</h4><div id="board-list">等你加入</div></div>
+<div class="sd-style" id="style-pill">🎼 当前风格：八音盒</div>
+
+<div class="qr-card" id="qr-card">
+  <div class="qr-box"><img id="qr-img" alt="扫码加入"></div>
+  <div class="qr-label">扫码加入，成为一颗星尘</div>
+  <div class="qr-sub" id="room-label">ROOM</div>
+</div>
+
+<div class="stage-start-mask" id="stage-mask">
+  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏</div>
+  <h1>✨ 星尘吞噬 ✨</h1>
+  <p>观众扫码后会变成大屏上一颗发光的小球，用手机当摇杆去吃星尘、越吃越大。大球可以吞掉小球，被吃掉的小球会重生。场上最大的球是"指挥家"，它的颜色决定音乐风格，球越大编曲越饱满。</p>
+  <button type="button" class="primary-cta" id="btn-stage-start">开始游戏</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var room = params.get('room') || 'sd1219';
+  document.getElementById('room-label').textContent = 'ROOM: ' + room + '（点此放大）';
+  var phoneUrl = new URL('stardust-phone.html?room=' + encodeURIComponent(room), location.href).href;
+  document.getElementById('qr-img').src =
+    'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=6&data=' + encodeURIComponent(phoneUrl);
+
+  var audio = window.STARDUST_AUDIO.createStageAudio();
+  var canvas = document.getElementById('stage-canvas');
+  var ctx = canvas.getContext('2d');
+  var W = 1280, H = 720, DPR = 1, SC = 1, OX = 0, OY = 0;
+  var VW = 1600, VH = 900;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+    SC = Math.min(W / VW, H / VH);
+    OX = (W - VW * SC) / 2; OY = (H - VH * SC) / 2;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  var COLORS = ['#3bf0ff', '#ff4fa3', '#ffd479', '#b17cff', '#34f5c5', '#ff8b5e'];
+  var STYLE_NAMES = { bell: '八音盒', strings: '弦乐', electro: '电音', piano: '钢琴' };
+  var STYLE_BY_COLOR = ['bell', 'electro', 'piano', 'strings', 'bell', 'electro'];
+
+  var players = Object.create(null);
+  var order = [];
+  var stars = [];
+  var particles = [];
+  var pings = [];
+  var conductor = null;
+  var started = false;
+  var simOn = false;
+  var bannerEl = document.getElementById('banner'), bannerTimer = null;
+
+  function banner(text, ms) {
+    bannerEl.textContent = text;
+    bannerEl.classList.add('show');
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { bannerEl.classList.remove('show'); }, ms || 2200);
+  }
+
+  function rad(m) { return 6 + Math.sqrt(m) * 1.9; }
+  function speedOf(m) { return Math.max(55, 175 * Math.pow(10 / Math.max(10, m), 0.22)); }
+
+  function hashStr(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 99991; return h; }
+
+  function addPlayer(uid, tag, color, bot) {
+    var p = players[uid];
+    if (!p) {
+      var h = hashStr(uid);
+      p = players[uid] = {
+        uid: uid, tag: tag || ('#' + String(h % 99 + 1).padStart(2, '0')),
+        color: color || COLORS[h % COLORS.length], bot: !!bot,
+        x: 100 + Math.random() * (VW - 200), y: 100 + Math.random() * (VH - 200),
+        vx: 0, vy: 0, mass: 10, alive: true, respawnAt: 0, shield: 2.5,
+        dirIdx: -1, lastSeen: Date.now(), aiT: 0, best: 10
+      };
+      order.push(uid);
+    } else {
+      p.lastSeen = Date.now();
+      if (tag) p.tag = tag;
+      if (color) p.color = color;
+    }
+    return p;
+  }
+
+  function removePlayer(uid) {
+    delete players[uid];
+    var i = order.indexOf(uid);
+    if (i >= 0) order.splice(i, 1);
+    if (conductor === uid) conductor = null;
+  }
+
+  function spawnStar(gold) {
+    stars.push({
+      x: 20 + Math.random() * (VW - 40), y: 20 + Math.random() * (VH - 40),
+      r: gold ? 9 : 3 + Math.random() * 1.5, gold: !!gold, hue: Math.floor(Math.random() * 360),
+      ph: Math.random() * 6.28
+    });
+  }
+
+  // ==================== 网络 ====================
+  var netDot = document.getElementById('net-dot'), netText = document.getElementById('net-text');
+  var net = window.TREE_NET.createClient({
+    room: room, role: 'stage',
+    onStatus: function (st) {
+      netDot.classList.toggle('online', st === 'online');
+      netText.textContent = st === 'online' ? '大屏在线' : (st === 'connecting' ? '连接中…' : '重连中…');
+    },
+    onMessage: function (topic, d) {
+      if (!d || !d.uid) return;
+      if (topic === 'join') addPlayer(d.uid, d.tag, d.color, false);
+      else if (topic === 'dir') { var p = addPlayer(d.uid); p.dirIdx = (typeof d.i === 'number') ? d.i : -1; }
+      else if (topic === 'ping') { addPlayer(d.uid); pings.push({ uid: d.uid, t: 0 }); }
+    }
+  });
+  net.subscribe('join'); net.subscribe('dir'); net.subscribe('ping');
+  net.connect();
+
+  function sendEvt(uid, k, extra) {
+    var p = players[uid];
+    if (!p || p.bot) return;
+    net.publish('evt', Object.assign({ to: uid, k: k }, extra || {}));
+  }
+
+  function aliveList() { return order.map(function (u) { return players[u]; }).filter(function (p) { return p.alive; }); }
+
+  function burst(x, y, color, n, speed) {
+    for (var i = 0; i < n; i++) {
+      if (particles.length > 500) break;
+      var a = Math.random() * 6.283, s = (0.4 + Math.random()) * speed;
+      particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 2 + Math.random() * 3, c: color, life: 0, max: 0.5 + Math.random() * 0.6 });
+    }
+  }
+
+  setInterval(function () {
+    var top = aliveList().sort(function (a, b) { return b.mass - a.mass; }).slice(0, 3)
+      .map(function (p) { return [p.tag, p.color, Math.round(p.mass)]; });
+    var c = conductor && players[conductor] ? players[conductor] : null;
+    net.publish('tick', { top: top, n: order.length, cond: c ? [c.tag, c.color] : null,
+      style: c ? STYLE_BY_COLOR[Math.max(0, COLORS.indexOf(c.color))] : 'bell' });
+  }, 600);
+
+  // ==================== 控制 ====================
+  document.getElementById('btn-stage-start').addEventListener('click', function () {
+    started = true; audio.start();
+    document.getElementById('stage-mask').classList.add('hidden');
+    if (!order.filter(function (u) { return !players[u].bot; }).length) toggleSim(true);
+  });
+  function toggleSim(on) {
+    simOn = (typeof on === 'boolean') ? on : !simOn;
+    var b = document.getElementById('btn-sim');
+    b.classList.toggle('on', simOn);
+    b.textContent = simOn ? '移除模拟球' : '加 40 个模拟球';
+    if (simOn) for (var i = 1; i <= 40; i++) addPlayer('bot_' + i, null, null, true);
+    else order.slice().forEach(function (u) { if (players[u].bot) removePlayer(u); });
+  }
+  document.getElementById('btn-sim').addEventListener('click', function () { started = true; audio.start(); toggleSim(); });
+  var qrCard = document.getElementById('qr-card');
+  qrCard.addEventListener('click', function () { qrCard.classList.toggle('large'); });
+  var btnQr = document.getElementById('btn-qr');
+  btnQr.addEventListener('click', function () { var h = qrCard.classList.toggle('hidden'); btnQr.textContent = h ? '显示码' : '隐藏码'; });
+  var btnMute = document.getElementById('btn-mute');
+  btnMute.addEventListener('click', function () {
+    var m = !audio.isMuted(); audio.setMuted(m);
+    btnMute.classList.toggle('on', m); btnMute.textContent = m ? '已静音' : '音响';
+  });
+
+  // ==================== 模拟与渲染 ====================
+  var lastTs = performance.now(), condT = 0, goldT = 6;
+  var cntEl = document.getElementById('cnt'), boardEl = document.getElementById('board-list'), stylePill = document.getElementById('style-pill');
+  var boardT = 0;
+
+  function botAI(p) {
+    var best = null, bd = 1e9, flee = null, fd = 260;
+    var list = aliveList();
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i];
+      if (o === p) continue;
+      var d = Math.hypot(o.x - p.x, o.y - p.y);
+      if (rad(o.mass) > rad(p.mass) * 1.12 && d < fd) { fd = d; flee = o; }
+      else if (rad(p.mass) > rad(o.mass) * 1.15 && d < 280 && d < bd) { bd = d; best = o; }
+    }
+    var tx, ty;
+    if (flee) { tx = p.x - (flee.x - p.x); ty = p.y - (flee.y - p.y); }
+    else if (best) { tx = best.x; ty = best.y; }
+    else {
+      var sb = null, sd = 1e9;
+      for (var k = 0; k < 40 && stars.length; k++) {
+        var st = stars[Math.floor(Math.random() * stars.length)];
+        var dd = Math.hypot(st.x - p.x, st.y - p.y) - (st.gold ? 200 : 0);
+        if (dd < sd) { sd = dd; sb = st; }
+      }
+      tx = sb ? sb.x : VW / 2; ty = sb ? sb.y : VH / 2;
+    }
+    var a = Math.atan2(ty - p.y, tx - p.x);
+    p.dirIdx = ((Math.round(a / (Math.PI * 2 / 16)) % 16) + 16) % 16;
+  }
+
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    var tSec = ts * 0.001, now = Date.now();
+
+    order.slice().forEach(function (u) {
+      var p = players[u];
+      if (!p.bot && now - p.lastSeen > 70000) removePlayer(u);
+    });
+    cntEl.textContent = String(order.length);
+
+    if (started) {
+      // 星尘补给
+      var target = Math.max(120, Math.min(700, 120 + order.length * 3));
+      var normal = 0;
+      for (var si = 0; si < stars.length; si++) if (!stars[si].gold) normal++;
+      for (var a = 0; a < 6 && normal < target; a++) { spawnStar(false); normal++; }
+      goldT -= dt;
+      if (goldT <= 0) {
+        var gc = stars.filter(function (s) { return s.gold; }).length;
+        if (gc < 2) spawnStar(true);
+        goldT = 9 + Math.random() * 6;
+      }
+
+      // 玩家更新
+      for (var oi = 0; oi < order.length; oi++) {
+        var p = players[order[oi]];
+        if (!p.alive) {
+          if (now >= p.respawnAt) {
+            p.alive = true; p.mass = 10; p.shield = 2.5;
+            p.x = 100 + Math.random() * (VW - 200); p.y = 100 + Math.random() * (VH - 200);
+            p.vx = p.vy = 0;
+          }
+          continue;
+        }
+        if (p.shield > 0) p.shield -= dt;
+        if (p.bot) { p.aiT -= dt; if (p.aiT <= 0) { p.aiT = 0.35 + Math.random() * 0.3; botAI(p); } }
+        var sp = speedOf(p.mass), tvx = 0, tvy = 0;
+        if (p.dirIdx >= 0) { var ang = p.dirIdx * Math.PI * 2 / 16; tvx = Math.cos(ang) * sp; tvy = Math.sin(ang) * sp; }
+        var k = Math.min(1, dt * 4);
+        p.vx += (tvx - p.vx) * k; p.vy += (tvy - p.vy) * k;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        var r = rad(p.mass);
+        p.x = Math.max(r, Math.min(VW - r, p.x)); p.y = Math.max(r, Math.min(VH - r, p.y));
+        if (p.mass > 150) p.mass -= p.mass * 0.004 * dt;
+        if (p.mass > p.best) p.best = p.mass;
+
+        // 吃星尘
+        for (var s = stars.length - 1; s >= 0; s--) {
+          var st = stars[s];
+          if (Math.abs(st.x - p.x) > r + 12 || Math.abs(st.y - p.y) > r + 12) continue;
+          if (Math.hypot(st.x - p.x, st.y - p.y) < r + st.r * 0.4) {
+            stars.splice(s, 1);
+            if (st.gold) {
+              p.mass += 40;
+              burst(st.x, st.y, '#ffd479', 28, 260);
+              audio.gold();
+              banner('🌟 ' + p.tag + ' 吃到了金星！', 1800);
+              sendEvt(p.uid, 'gold');
+            } else {
+              p.mass += 2;
+            }
+          }
+        }
+      }
+
+      // 吞噬
+      var al = aliveList();
+      for (var i = 0; i < al.length; i++) {
+        for (var j = i + 1; j < al.length; j++) {
+          var A = al[i], B = al[j];
+          if (!A.alive || !B.alive) continue;
+          var ra = rad(A.mass), rb = rad(B.mass);
+          var big = ra >= rb ? A : B, small = big === A ? B : A;
+          var rbig = Math.max(ra, rb), rsm = Math.min(ra, rb);
+          if (rbig < rsm * 1.12 || small.shield > 0 || big.shield > 0 && false) continue;
+          if (Math.hypot(A.x - B.x, A.y - B.y) < rbig * 0.95) {
+            big.mass += small.mass * 0.85;
+            small.alive = false;
+            small.respawnAt = now + 1800;
+            small.dirIdx = small.bot ? small.dirIdx : small.dirIdx;
+            burst(small.x, small.y, small.color, Math.min(30, 8 + rsm * 0.4), 200);
+            audio.gulp(small.mass > 150);
+            sendEvt(small.uid, 'eaten', { by: big.tag });
+            if (small.mass > 60) sendEvt(big.uid, 'prey');
+            if (conductor === small.uid) conductor = null;
+          }
+        }
+      }
+
+      // 指挥家
+      condT -= dt;
+      if (condT <= 0) {
+        condT = 0.5;
+        var list = aliveList().sort(function (a, b) { return b.mass - a.mass; });
+        var leader = list[0];
+        var cur = conductor && players[conductor] && players[conductor].alive ? players[conductor] : null;
+        if (leader && (!cur || (leader !== cur && leader.mass > cur.mass * 1.08))) {
+          conductor = leader.uid;
+          var style = STYLE_BY_COLOR[Math.max(0, COLORS.indexOf(leader.color))];
+          audio.setStyle(style);
+          audio.crown();
+          banner('👑 ' + leader.tag + ' 成为指挥家 · ' + STYLE_NAMES[style], 2600);
+          sendEvt(leader.uid, 'crown');
+        }
+        var c = conductor && players[conductor];
+        audio.setEnergy(c ? Math.min(1, c.mass / 900) : 0.1);
+        if (c) stylePill.textContent = '🎼 当前风格：' + STYLE_NAMES[STYLE_BY_COLOR[Math.max(0, COLORS.indexOf(c.color))]] + ' · 指挥家 ' + c.tag;
+      }
+
+      boardT -= dt;
+      if (boardT <= 0) {
+        boardT = 0.6;
+        var top = aliveList().sort(function (a, b) { return b.mass - a.mass; }).slice(0, 5);
+        boardEl.innerHTML = top.length ? top.map(function (p, i) {
+          return '<div class="row"><span><i class="dot" style="background:' + p.color + '"></i>' + (i === 0 ? '👑 ' : '') + p.tag + '</span><span>' + Math.round(p.mass) + '</span></div>';
+        }).join('') : '等你加入';
+      }
+    }
+
+    // ---------- 绘制 ----------
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var bg = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, Math.max(W, H) * 0.7);
+    bg.addColorStop(0, '#16154a'); bg.addColorStop(1, '#05061a');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    ctx.setTransform(DPR * SC, 0, 0, DPR * SC, OX * DPR, OY * DPR);
+    ctx.strokeStyle = 'rgba(120,140,255,0.28)'; ctx.lineWidth = 3;
+    ctx.strokeRect(0, 0, VW, VH);
+    ctx.strokeStyle = 'rgba(120,140,255,0.06)'; ctx.lineWidth = 1;
+    for (var gx = 100; gx < VW; gx += 100) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, VH); ctx.stroke(); }
+    for (var gy = 100; gy < VH; gy += 100) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(VW, gy); ctx.stroke(); }
+
+    // 星尘
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var q = 0; q < stars.length; q++) {
+      var st2 = stars[q];
+      if (st2.gold) {
+        var pr = st2.r * (1.2 + 0.25 * Math.sin(tSec * 5 + st2.ph));
+        var gg = ctx.createRadialGradient(st2.x, st2.y, 1, st2.x, st2.y, pr * 3);
+        gg.addColorStop(0, 'rgba(255,240,170,1)'); gg.addColorStop(1, 'rgba(255,200,60,0)');
+        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(st2.x, st2.y, pr * 3, 0, 6.283); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(st2.x, st2.y, pr * 0.8, 0, 6.283); ctx.fill();
+      } else {
+        ctx.fillStyle = 'hsla(' + st2.hue + ',90%,72%,' + (0.55 + 0.35 * Math.sin(tSec * 3 + st2.ph)).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(st2.x, st2.y, st2.r, 0, 6.283); ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // 玩家球（小的先画，大的后画）
+    var draw = aliveList().sort(function (a, b) { return a.mass - b.mass; });
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    draw.forEach(function (p) {
+      var r = rad(p.mass);
+      var g2 = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.35, r * 0.1, p.x, p.y, r);
+      g2.addColorStop(0, '#ffffff'); g2.addColorStop(0.35, p.color); g2.addColorStop(1, 'rgba(0,0,0,0.35)');
+      ctx.save();
+      ctx.shadowColor = p.color; ctx.shadowBlur = 18 + (p.uid === conductor ? 20 : 0);
+      ctx.globalAlpha = p.shield > 0 ? 0.55 + 0.35 * Math.sin(tSec * 18) : 1;
+      ctx.fillStyle = g2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill();
+      ctx.restore();
+      if (r > 16) {
+        ctx.font = '800 ' + Math.max(11, Math.min(26, r * 0.42)) + 'px -apple-system, sans-serif';
+        ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 4;
+        ctx.fillText(p.tag, p.x, p.y);
+        ctx.shadowBlur = 0;
+      }
+      if (p.uid === conductor) {
+        ctx.font = Math.max(20, r * 0.8) + 'px sans-serif';
+        ctx.fillText('👑', p.x, p.y - r - 14 - Math.sin(tSec * 4) * 3);
+      }
+    });
+
+    // 粒子
+    for (var pi = particles.length - 1; pi >= 0; pi--) {
+      var pt = particles[pi];
+      pt.life += dt;
+      if (pt.life >= pt.max) { particles.splice(pi, 1); continue; }
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= 0.96; pt.vy *= 0.96;
+      ctx.globalAlpha = 1 - pt.life / pt.max;
+      ctx.fillStyle = pt.c; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // 定位高亮（观众点手机上的"我在哪"）
+    for (var gi = pings.length - 1; gi >= 0; gi--) {
+      var pg = pings[gi], pp = players[pg.uid];
+      pg.t += dt;
+      if (!pp || pg.t > 2.6) { pings.splice(gi, 1); continue; }
+      var pr2 = rad(pp.mass);
+      for (var ring = 0; ring < 3; ring++) {
+        var ph = (pg.t * 1.2 + ring / 3) % 1;
+        ctx.strokeStyle = 'rgba(255,255,255,' + (1 - ph).toFixed(2) + ')';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, pr2 + 12 + ph * 90, 0, 6.283); ctx.stroke();
+      }
+      ctx.font = '900 26px -apple-system, sans-serif';
+      ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
+      ctx.fillText('⬇ 你在这里 ' + pp.tag, pp.x, pp.y - pr2 - 46);
+      ctx.shadowBlur = 0;
+    }
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

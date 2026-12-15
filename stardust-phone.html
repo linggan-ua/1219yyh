@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>星尘吞噬 · 手机摇杆</title>
+<script src="js/tree-net.js?v=5"></script>
+<script src="js/stardust-audio.js?v=1"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; touch-action: none;
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; color: #fff;
+  }
+  body { background: radial-gradient(circle at 50% 30%, #16154a, #05061a 75%); }
+  .wrap { position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom)); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .me { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 999px;
+    background: rgba(255, 255, 255, .1); font-weight: 900; }
+  .me .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 12px currentColor; }
+  .btns { display: flex; gap: 6px; align-items: center; }
+  .btn-s { border: 0; padding: 8px 14px; border-radius: 999px; font: 800 13px/1 inherit; color: #fff; background: rgba(255, 255, 255, .14); }
+  .net { font-size: 12px; color: #ffd479; }
+  .net.on { color: #62f0b0; }
+  .info { margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .08); font-size: 13px; }
+  .info .row { display: flex; justify-content: space-between; padding: 1px 0; font-weight: 700; }
+  .msg { min-height: 30px; margin-top: 10px; text-align: center; font-size: 17px; font-weight: 900; letter-spacing: .06em; color: #ffe9a6; }
+  .pad-area { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .pad {
+    position: relative; width: min(76vw, 300px); height: min(76vw, 300px); border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03));
+    border: 2px solid rgba(255, 255, 255, .28); touch-action: none;
+  }
+  .pad::before { content: "按住拖动方向"; position: absolute; inset: 0; display: grid; place-items: center;
+    color: rgba(255, 255, 255, .5); font-size: 14px; letter-spacing: .12em; }
+  .stick {
+    position: absolute; left: 50%; top: 50%; width: 38%; height: 38%; margin: -19% 0 0 -19%; border-radius: 50%;
+    border: 2px solid #fff; transition: transform .08s linear;
+  }
+  .hint { text-align: center; font-size: 12.5px; color: rgba(255, 255, 255, .62); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="me"><span class="dot" id="dot"></span><span id="tag">#01</span></div>
+    <div class="btns">
+      <span class="net" id="net">连接中…</span>
+      <button class="btn-s" id="btn-ping">📍 我在哪</button>
+      <button class="btn-s" id="btn-mute">声音</button>
+    </div>
+  </div>
+  <div class="info">
+    <div class="row"><span>👑 指挥家</span><b id="cond">—</b></div>
+    <div class="row"><span>🏆 前三</span><b id="top3">—</b></div>
+  </div>
+  <div class="msg" id="msg">拖动摇杆，去大屏上吃星尘吧</div>
+  <div class="pad-area"><div class="pad" id="pad"><div class="stick" id="stick"></div></div></div>
+  <div class="hint">抬手就停下 · 吃星尘变大 · 大球能吞小球 · 找不到自己就点"我在哪"</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var room = params.get('room') || 'sd1219';
+  var COLORS = ['#3bf0ff', '#ff4fa3', '#ffd479', '#b17cff', '#34f5c5', '#ff8b5e'];
+  var uid = localStorage.getItem('yyh_sd_uid') || ('s' + Math.random().toString(36).slice(2, 9));
+  localStorage.setItem('yyh_sd_uid', uid);
+  var num = parseInt(localStorage.getItem('yyh_sd_num') || String(Math.floor(Math.random() * 99) + 1), 10);
+  localStorage.setItem('yyh_sd_num', String(num));
+  var tag = '#' + String(num).padStart(2, '0');
+  var color = COLORS[num % COLORS.length];
+  document.getElementById('tag').textContent = tag;
+  document.getElementById('dot').style.background = color;
+  document.getElementById('dot').style.color = color;
+  var stick = document.getElementById('stick');
+  stick.style.background = 'radial-gradient(circle at 35% 30%, #fff, ' + color + ' 60%, rgba(0,0,0,.4))';
+  stick.style.boxShadow = '0 0 26px ' + color;
+
+  var audio = window.STARDUST_AUDIO.createPhoneAudio();
+  var msgEl = document.getElementById('msg'), msgTimer = null;
+  function say(t, ms) {
+    msgEl.textContent = t;
+    if (msgTimer) clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () { msgEl.textContent = ''; }, ms || 2600);
+  }
+
+  var netEl = document.getElementById('net');
+  var net = window.TREE_NET.createClient({
+    room: room, role: 'p',
+    onStatus: function (st) {
+      netEl.textContent = st === 'online' ? '● 已连接' : '连接中…';
+      netEl.className = 'net' + (st === 'online' ? ' on' : '');
+    },
+    onConnect: function () { join(); },
+    onMessage: function (topic, d) {
+      if (!d) return;
+      if (topic === 'tick') {
+        document.getElementById('cond').textContent = d.cond ? d.cond[0] : '—';
+        document.getElementById('top3').textContent = (d.top || []).map(function (t) { return t[0]; }).join('  ') || '—';
+      } else if (topic === 'evt' && d.to === uid) {
+        if (d.k === 'eaten') { say('😵 被 ' + (d.by || '大球') + ' 吃掉了，马上重生！', 2600); audio.eaten(); if (navigator.vibrate) try { navigator.vibrate([60, 40, 120]); } catch (e) {} }
+        else if (d.k === 'prey') { say('😋 你吞掉了一个球！', 1800); audio.prey(); if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} }
+        else if (d.k === 'gold') { say('🌟 吃到金星啦！', 2000); audio.gold(); if (navigator.vibrate) try { navigator.vibrate([30, 30, 60]); } catch (e) {} }
+        else if (d.k === 'crown') { say('👑 你是指挥家！音乐听你的', 3000); audio.crown(); if (navigator.vibrate) try { navigator.vibrate([80, 50, 80, 50, 200]); } catch (e) {} }
+      }
+    }
+  });
+  net.subscribe('tick'); net.subscribe('evt');
+  net.connect();
+
+  function join() { net.publish('join', { uid: uid, tag: tag, color: color }); }
+  setInterval(join, 20000);
+
+  // ==================== 摇杆 ====================
+  var pad = document.getElementById('pad');
+  var curIdx = -1, sentIdx = -2, pendingTimer = null, lastSendAt = 0, activePid = null;
+
+  function sendDir() {
+    pendingTimer = null;
+    lastSendAt = performance.now();
+    sentIdx = curIdx;
+    net.publish('dir', { uid: uid, i: curIdx });
+  }
+  function scheduleSend() {
+    if (curIdx === sentIdx) return;
+    var wait = Math.max(0, 140 - (performance.now() - lastSendAt));
+    if (pendingTimer) return;
+    pendingTimer = setTimeout(sendDir, wait);
+  }
+
+  function updateFromTouch(x, y) {
+    var r = pad.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var dx = x - cx, dy = y - cy, dist = Math.hypot(dx, dy);
+    var maxD = r.width * 0.31;
+    var k = dist > maxD ? maxD / dist : 1;
+    stick.style.transform = 'translate(' + (dx * k) + 'px,' + (dy * k) + 'px)';
+    var idx = -1;
+    if (dist > r.width * 0.07) {
+      var a = Math.atan2(dy, dx);
+      idx = ((Math.round(a / (Math.PI * 2 / 16)) % 16) + 16) % 16;
+    }
+    if (idx !== curIdx) {
+      curIdx = idx;
+      if (idx >= 0) audio.steer(idx);
+      scheduleSend();
+    }
+  }
+  function release() {
+    activePid = null;
+    stick.style.transform = 'translate(0,0)';
+    if (curIdx !== -1) { curIdx = -1; scheduleSend(); }
+  }
+
+  pad.addEventListener('pointerdown', function (ev) {
+    audio.init();
+    activePid = ev.pointerId;
+    try { pad.setPointerCapture(ev.pointerId); } catch (e) {}
+    updateFromTouch(ev.clientX, ev.clientY);
+  });
+  pad.addEventListener('pointermove', function (ev) { if (ev.pointerId === activePid) updateFromTouch(ev.clientX, ev.clientY); });
+  pad.addEventListener('pointerup', function (ev) { if (ev.pointerId === activePid) release(); });
+  pad.addEventListener('pointercancel', function (ev) { if (ev.pointerId === activePid) release(); });
+
+  // 按住期间每 2 秒补发一次当前方向，防止丢包导致"卡住"
+  setInterval(function () { if (curIdx >= 0) { sentIdx = -2; scheduleSend(); } }, 2000);
+
+  document.getElementById('btn-ping').addEventListener('click', function () {
+    audio.init(); audio.ping();
+    net.publish('ping', { uid: uid });
+    say('看大屏！白色光圈就是你', 2200);
+    if (navigator.vibrate) try { navigator.vibrate(20); } catch (e) {}
+  });
+  document.getElementById('btn-mute').addEventListener('click', function () {
+    audio.init();
+    var m = !audio.isMuted(); audio.setMuted(m);
+    this.textContent = m ? '静音' : '声音';
+  });
+})();
+</script>
+</body>
+</html>
