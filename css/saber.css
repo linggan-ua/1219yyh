@@ -99,6 +99,8 @@ body.preview-backdrop::before {
 }
 .stat-val.cyan { color: var(--cyan); text-shadow: 0 0 12px rgba(0, 240, 255, .45); }
 .stat-val.pink { color: var(--pink); text-shadow: 0 0 12px rgba(255, 31, 113, .45); }
+.stat-val.mul { color: rgba(255, 255, 255, .82); }
+.stat-val.mul.fever { color: #ffe066; text-shadow: 0 0 14px rgba(255, 224, 102, .85); }
 
 .hud-actions {
   display: flex; align-items: center; gap: 6px;
@@ -155,9 +157,13 @@ body.preview-backdrop::before {
 
 /* 底部曲速切换与提示 */
 .hud-bottom {
-  position: absolute; left: 16px; right: 16px;
-  bottom: calc(18px + env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  position: absolute; left: 12px; right: 12px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 9px;
+}
+.bottom-bars {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  flex-wrap: wrap; pointer-events: auto;
 }
 .play-hint {
   font-size: 11.5px; letter-spacing: .12em; color: rgba(255, 255, 255, .58);

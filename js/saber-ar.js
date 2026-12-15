@@ -1,7 +1,8 @@
 /**
- * AR 光剑切音块 — 严格对齐官方 cubemap.html 的稳定 AR 底座（纯摄像头，零麦克风）
- * - 不篡改 AR.js 的 video/canvas 尺寸与居中偏移，确保 3D 纵深与跑道完全不歪斜
- * - 支持右上角一键「预览」模式，扫到真码自动无缝切回 AR 盯码
+ * AR 光剑切音块 v2 — 稳锚与手持防抖 AR 底座
+ * - 严格保留官方 cubemap.html 的 640x480 4:3 标定与画布居中策略（零透视畸变）
+ * - 新增「手持挥砍防抖姿态保持」：挥剑手抖导致瞬间丢码（1.2秒内）时，将跑道无缝保持在相机前最后有效姿态，画面绝不闪烁断连！
+ * - 超过 1.2 秒移开镜头时自动触发「断码保护暂停」，保住玩家当前 Combo，重新对准大屏即无缝续玩！
  */
 (function () {
   'use strict';
@@ -11,6 +12,8 @@
     markerEl: null,
     stageRoot: null,
     previewAnchor: null,
+    holdAnchor: null,
+    holdingPose: false,
     previewMode: false,
     markerVisible: false,
     rawVisible: false,
@@ -19,6 +22,7 @@
     pendingStart: false,
     started: false,
     lastProj: { a: NaN, b: NaN },
+    onActiveChange: null,
 
     isActive: function () {
       return this.started && (this.previewMode || this.markerVisible);
@@ -58,6 +62,7 @@
         try { navigator.audioSession.type = 'playback'; } catch (e) {}
       }
 
+      this._setupAnchors();
       this._bindMarker();
       this._bindCamera();
       this._bindStart();
@@ -68,21 +73,72 @@
       }
     },
 
-    setPreviewMode: function (on) {
+    _setupAnchors: function () {
       var THREE = window.AFRAME && window.AFRAME.THREE;
-      if (!THREE || !this.stageRoot || !this.sceneEl) return;
-      this.previewMode = !!on;
-
+      if (!THREE || !this.sceneEl || !this.stageRoot) return;
       var camEl = this.sceneEl.querySelector('[camera]');
-      if (!this.previewAnchor && camEl) {
-        this.previewAnchor = new THREE.Group();
-        this.previewAnchor.position.set(0, -0.05, -2.55);
-        camEl.object3D.add(this.previewAnchor);
-      }
+      if (!camEl) return;
+
+      this.previewAnchor = new THREE.Group();
+      this.previewAnchor.position.set(0, -0.08, -2.5);
+      camEl.object3D.add(this.previewAnchor);
+
+      this.holdAnchor = new THREE.Group();
+      camEl.object3D.add(this.holdAnchor);
 
       var obj = this.stageRoot.object3D;
-      if (this.previewMode && this.previewAnchor) {
-        this._saved = { pos: obj.position.clone(), rot: obj.rotation.clone(), scale: obj.scale.clone() };
+      this._markerLocal = {
+        pos: obj.position.clone(),
+        rot: obj.rotation.clone(),
+        scale: obj.scale.clone()
+      };
+    },
+
+    /** 每帧在 marker 真可见时快照 stageRoot 在相机坐标系下的姿态，供防抖冻结使用 */
+    snapshotCameraRelativePose: function () {
+      var THREE = window.AFRAME && window.AFRAME.THREE;
+      if (!THREE || !this.rawVisible || this.previewMode || this.holdingPose) return;
+      var camEl = this.sceneEl && this.sceneEl.querySelector('[camera]');
+      if (!camEl || !this.stageRoot) return;
+
+      this.stageRoot.object3D.updateWorldMatrix(true, false);
+      camEl.object3D.updateWorldMatrix(true, false);
+
+      if (!this._camRelMat) this._camRelMat = new THREE.Matrix4();
+      this._camRelMat.copy(camEl.object3D.matrixWorld).invert().multiply(this.stageRoot.object3D.matrixWorld);
+    },
+
+    _enterHoldPose: function () {
+      if (this.previewMode || this.holdingPose || !this._camRelMat || !this.holdAnchor) return;
+      this.holdingPose = true;
+      var obj = this.stageRoot.object3D;
+      this._camRelMat.decompose(this.holdAnchor.position, this.holdAnchor.quaternion, this.holdAnchor.scale);
+      this.holdAnchor.add(obj);
+      obj.position.set(0, 0, 0);
+      obj.rotation.set(0, 0, 0);
+      obj.scale.set(1, 1, 1);
+      obj.visible = true;
+    },
+
+    _exitHoldPoseToMarker: function () {
+      if (!this.holdingPose || !this.markerEl || !this.stageRoot) return;
+      this.holdingPose = false;
+      var obj = this.stageRoot.object3D;
+      this.markerEl.object3D.add(obj);
+      if (this._markerLocal) {
+        obj.position.copy(this._markerLocal.pos);
+        obj.rotation.copy(this._markerLocal.rot);
+        obj.scale.copy(this._markerLocal.scale);
+      }
+    },
+
+    setPreviewMode: function (on) {
+      if (!this.stageRoot || !this.previewAnchor) return;
+      this.previewMode = !!on;
+      this.holdingPose = false;
+      var obj = this.stageRoot.object3D;
+
+      if (this.previewMode) {
         this.previewAnchor.add(obj);
         obj.position.set(0, 0, 0);
         obj.rotation.set(0, 0, 0);
@@ -92,10 +148,10 @@
       } else if (this.markerEl) {
         document.body.classList.remove('preview-backdrop');
         this.markerEl.object3D.add(obj);
-        if (this._saved) {
-          obj.position.copy(this._saved.pos);
-          obj.rotation.copy(this._saved.rot);
-          obj.scale.copy(this._saved.scale);
+        if (this._markerLocal) {
+          obj.position.copy(this._markerLocal.pos);
+          obj.rotation.copy(this._markerLocal.rot);
+          obj.scale.copy(this._markerLocal.scale);
         }
       }
 
@@ -104,7 +160,12 @@
         btn.classList.toggle('on', this.previewMode);
         btn.textContent = this.previewMode ? 'AR 盯码' : '预览';
       }
+      this._notifyActiveChange();
       this._syncHud();
+    },
+
+    _notifyActiveChange: function () {
+      if (this.onActiveChange) this.onActiveChange(this.isActive());
     },
 
     _bindHudButtons: function () {
@@ -151,22 +212,32 @@
       var onFound = function () {
         self.rawVisible = true;
         if (self.lostTimer) { clearTimeout(self.lostTimer); self.lostTimer = null; }
+        if (self.holdingPose) self._exitHoldPoseToMarker();
         if (self.previewMode) self.setPreviewMode(false);
         if (!self.markerVisible) {
           self.markerVisible = true;
+          self._notifyActiveChange();
           self._syncHud();
         }
       };
       var onLost = function () {
         self.rawVisible = false;
+        // 手抖瞬间丢码时，立刻切入 1.2 秒相机相对姿态保持，画面丝毫不闪！
+        if (!self.previewMode && self.markerVisible) {
+          self._enterHoldPose();
+        }
         if (self.lostTimer) clearTimeout(self.lostTimer);
         self.lostTimer = setTimeout(function () {
           self.lostTimer = null;
-          if (!self.rawVisible && self.markerVisible) {
-            self.markerVisible = false;
-            self._syncHud();
+          if (!self.rawVisible) {
+            self._exitHoldPoseToMarker();
+            if (self.markerVisible) {
+              self.markerVisible = false;
+              self._notifyActiveChange();
+              self._syncHud();
+            }
           }
-        }, 700);
+        }, 1250);
       };
       if (this.markerEl) {
         this.markerEl.addEventListener('markerFound', onFound);
@@ -180,6 +251,12 @@
       var visible = this.previewMode || this.markerVisible;
       var ret = document.getElementById('scan-reticle');
       if (ret) ret.classList.toggle('hidden', visible);
+      var retText = document.getElementById('reticle-text');
+      if (retText && this.started) {
+        retText.textContent = window.SABER_AUDIO.playing
+          ? '对局已保护暂停 · 对准识别码继续连击'
+          : '对准舞台识别码启动光剑跑道';
+      }
     },
 
     _findVideo: function () {
@@ -232,6 +309,7 @@
       this._closeOverlay();
       var gate = document.getElementById('tap-gate');
       if (gate) gate.classList.remove('show');
+      this._notifyActiveChange();
       this._syncHud();
     },
 
@@ -251,7 +329,6 @@
         this.setPreviewMode(true);
         return;
       }
-      // 严格 640x480 (4:3) 匹配 AR.js camera_para.dat
       navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false
@@ -286,7 +363,7 @@
         }
       }).catch(function () {
         self._closeOverlay();
-        self.setPreviewMode(true);
+        this.setPreviewMode(true);
       });
     },
 
@@ -297,7 +374,7 @@
       btn.addEventListener('click', function () {
         if (btn.disabled) return;
         window.SABER_AUDIO.init();
-        window.SABER_AUDIO.playWhoosh();
+        window.SABER_AUDIO.playWhoosh(true);
         self.started = true;
         btn.disabled = true;
         btn.textContent = '启动 AR 光剑…';
@@ -318,6 +395,7 @@
         setTimeout(function () {
           if (self.pendingStart) {
             self._closeOverlay();
+            self._notifyActiveChange();
             self._syncHud();
           }
         }, 5000);

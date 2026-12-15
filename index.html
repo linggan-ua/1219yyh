@@ -18,12 +18,12 @@
   document.head.appendChild(base);
 })();
 </script>
-<link rel="stylesheet" href="css/saber.css?v=1">
+<link rel="stylesheet" href="css/saber.css?v=2">
 <script src="aframe.min.js"></script>
 <script src="aframe-ar.js"></script>
-<script src="js/saber-audio.js?v=1"></script>
-<script src="js/saber-ar.js?v=1"></script>
-<script src="js/saber-game.js?v=1"></script>
+<script src="js/saber-audio.js?v=2"></script>
+<script src="js/saber-ar.js?v=2"></script>
+<script src="js/saber-game.js?v=2"></script>
 </head>
 <body>
 
@@ -35,9 +35,9 @@
   <a-entity light="type: ambient; color: #ffffff; intensity: 0.95"></a-entity>
   <a-entity light="type: directional; color: #e0f7ff; intensity: 0.9" position="1 2 2"></a-entity>
 
-  <!-- 严格对齐官方 cubemap.html 稳锚参数 -->
+  <!-- 严格对齐官方 cubemap.html 稳锚参数 + 1.2s 手持挥剑防抖保持 -->
   <a-marker id="ar-marker" type="pattern" url="assets/patterns/pattern-concert-note.patt" emitevents="true">
-    <a-entity id="stage-root" rotation="-90 0 0" position="0 0.5 0" scale="1.05 1.05 1.05">
+    <a-entity id="stage-root" rotation="-90 0 0" position="0 0.5 0" scale="1.06 1.06 1.06">
       <a-entity ar-beat-saber></a-entity>
     </a-entity>
   </a-marker>
@@ -61,6 +61,10 @@
         <span class="stat-label">COMBO</span>
         <span class="stat-val pink" id="val-combo">0</span>
       </div>
+      <div class="stat-box">
+        <span class="stat-label">MULTI</span>
+        <span class="stat-val mul" id="val-mul">x1</span>
+      </div>
     </div>
     <div class="hud-actions">
       <button type="button" class="ghost-btn" id="btn-restart">重开</button>
@@ -74,15 +78,21 @@
     <span class="reticle-corner rc-tr"></span>
     <span class="reticle-corner rc-bl"></span>
     <span class="reticle-corner rc-br"></span>
-    <div class="reticle-text">对准舞台识别码启动光剑跑道</div>
+    <div class="reticle-text" id="reticle-text">对准舞台识别码启动光剑跑道</div>
     <div class="reticle-preview-link" id="reticle-preview">无码预览试玩</div>
   </div>
 
   <div class="hud-bottom">
-    <div id="play-hint" class="play-hint">按方块箭头方向滑动屏幕劈开音块 · 圆点方块任意方向可切</div>
-    <div class="mode-bar">
-      <button type="button" class="mode-tab active" data-speed="normal">标准 118 BPM</button>
-      <button type="button" class="mode-tab" data-speed="fast">超频 132 BPM</button>
+    <div id="play-hint" class="play-hint">单手握持在屏幕左/右任意处轻划或点击即可挥剑 · 顺箭头斩出 PERFECT</div>
+    <div class="bottom-bars">
+      <div class="mode-bar">
+        <button type="button" class="mode-tab active" data-track="pulse">星海脉冲</button>
+        <button type="button" class="mode-tab" data-track="chrono">时光超频</button>
+      </div>
+      <div class="mode-bar">
+        <button type="button" class="mode-tab active" data-diff="casual">畅爽</button>
+        <button type="button" class="mode-tab" data-diff="pro">大师</button>
+      </div>
     </div>
   </div>
 
@@ -92,11 +102,11 @@
     <div class="start-center">
       <div class="saber-logo" aria-hidden="true">
         <div class="cube-icon cube-pink">▼</div>
-        <div class="cube-icon cube-cyan">▲</div>
+        <div class="cube-icon cube-cyan">●</div>
       </div>
       <h1 class="start-title">AR 光剑切音块</h1>
       <div class="start-en">BEAT SABER · AR EDITION</div>
-      <p class="start-desc">对准舞台识别码展开 3D 霓虹跑道，随电子节拍按箭头方向划屏挥剑，将迎面飞来的音块一刀两断。</p>
+      <p class="start-desc">对准舞台识别码展开 3D 霓虹跑道。专为单手握持优化：拇指在屏幕左/右任意处轻划即可遥控双持 3D 光剑劈开音块。</p>
     </div>
 
     <div class="start-footer">
@@ -110,7 +120,7 @@
 
   <div id="result-modal">
     <div class="result-card">
-      <div class="result-grade" id="res-grade">S</div>
+      <div class="result-grade" id="res-grade">SS</div>
       <div class="result-title">STAGE CLEAR</div>
       <div class="result-grid">
         <div class="result-cell"><small>SCORE</small><b id="res-score">0</b></div>
