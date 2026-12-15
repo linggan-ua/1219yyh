@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>方案 3：AR 星光风铃 · 生命之歌</title>
+<script>
+(function () {
+  var path = location.pathname;
+  if (!path.endsWith('/')) {
+    if (/\.[^/.]+$/.test(path)) path = path.replace(/[^/]+$/, '');
+    else path += '/';
+  }
+  var base = document.createElement('base');
+  base.href = location.origin + path;
+  document.head.appendChild(base);
+})();
+</script>
+<link rel="stylesheet" href="css/concert-ar.css?v=1">
+<script src="aframe.min.js"></script>
+<script src="aframe-ar.js"></script>
+<script src="js/concert-ar-base.js?v=1"></script>
+<script src="js/ar-chime.js?v=1"></script>
+</head>
+<body>
+
+<a-scene id="ar-scene"
+         embedded
+         keyboard-shortcuts="enterVR: false; exitVR: false"
+         device-orientation-permission-ui="enabled: false"
+         vr-mode-ui="enabled: false"
+         renderer="colorManagement: true;"
+         arjs="sourceType: webcam; debugUIEnabled: false; patternRatio: 0.5; cameraParametersUrl: assets/arjs/camera_para.dat; errorPopup: ar-error">
+
+  <a-entity light="type: ambient; color: #ffffff; intensity: 1.0"></a-entity>
+  <a-entity light="type: directional; color: #ffeef8; intensity: 0.75" position="1 2 2"></a-entity>
+
+  <a-marker id="ar-marker" min-confidence="0.1" smooth="true" smooth-count="7" smooth-tolerance="0.01" smooth-threshold="2"
+            type="pattern" url="assets/patterns/pattern-concert-note.patt" emitevents="true" size="1">
+    <a-entity id="stage-root" rotation="-90 0 0" position="0 0.55 0" scale="1.25 1.25 1.25">
+      <a-entity ar-starlight-chime></a-entity>
+    </a-entity>
+  </a-marker>
+
+  <a-entity camera></a-entity>
+</a-scene>
+
+<div id="beat-vignette"></div>
+
+<div id="ui">
+  <div class="hud-top">
+    <div class="hud-pill">
+      <span id="mic-dot" class="mic-dot"></span>
+      <span id="hud-status-text">对准大屏音符识别码</span>
+    </div>
+    <div class="hud-pill hud-score" id="hud-score">🎐 0</div>
+    <a class="hud-link" href="index.html">切换方案</a>
+  </div>
+
+  <div id="scan-hint">
+    <div class="scan-title">🎐 寻找大屏音符码</div>
+    <div class="scan-desc">把手机镜头对准舞台大屏上的<br><b>黑白音符识别码</b>，唤醒星光风铃</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div class="hud-bottom">
+    <div class="energy-bar-wrap">
+      <span class="energy-label">🌠 星沙能量</span>
+      <div class="energy-track"><div id="energy-fill" class="energy-fill"></div></div>
+    </div>
+    <div class="control-bar">
+      <button type="button" class="ctrl-btn active" data-timbre="chime">🎐 魔法风铃</button>
+      <button type="button" class="ctrl-btn" data-timbre="harp">✨ 星光竖琴</button>
+      <button type="button" class="ctrl-btn" id="btn-breeze">🌬️ 吹一阵星光风</button>
+    </div>
+  </div>
+
+  <div id="start-overlay" class="start-overlay">
+    <div class="start-card">
+      <div class="start-badges">
+        <span class="badge-main">《生命之歌 · AI 交互音乐会》</span>
+        <span class="badge-sub">方案 3 体验版</span>
+      </div>
+      <div class="start-chapter">第二章 · 拨动时光的琴弦</div>
+      <h1 class="start-title">星光风铃 · 时光星环</h1>
+      <p class="start-subtitle">对准大屏识别码，唤醒悬垂在星河里的 3D 发光风铃，让舞台音乐化作微风拂过。</p>
+      <div class="start-tips">
+        <div><span>👆</span><span><b>轻触或划过风铃</b>：风铃物理摆动并奏出清脆风铃和弦</span></div>
+        <div><span>📱</span><span><b>轻晃手机</b>：吹起一阵星光微风，洒落金色时光星沙</span></div>
+        <div><span>🎶</span><span><b>舞台音乐之风</b>：现场声浪越大，风铃随节奏自然摇曳发光</span></div>
+      </div>
+      <button id="start-ar-btn" type="button">开启 AR 星光风铃</button>
+      <div class="start-privacy">需要摄像头与麦克风权限，仅用于 AR 画面与现场音乐共振，不录制、不上传</div>
+      <a class="start-back" href="index.html">← 返回 3 套方案总览 / 获取测试识别码</a>
+    </div>
+  </div>
+
+  <div id="tap-gate">
+    <div class="pill">点击此处开启摄像头</div>
+    <div class="note">请允许网页访问摄像头以查看 AR 画面</div>
+  </div>
+  <div id="ar-error"></div>
+</div>
+
+</body>
+</html>
