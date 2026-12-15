@@ -1,13 +1,14 @@
-/* 《音浪星树 · ASTRAL TREE》舞台大屏 & 观众手机高定星海视觉样式 */
+/* 《宇宙八音盒 · 16 拍星环共创》大屏 & 手机高定样式 */
 :root {
   --bg: #040610;
+  --gold: #ffd479;
+  --violet: #a78bfa;
   --cyan: #3bf0ff;
   --pink: #ff4fa3;
-  --gold: #ffd479;
-  --fg: rgba(246, 250, 255, .94);
+  --fg: rgba(246, 250, 255, .95);
   --dim: rgba(226, 236, 255, .58);
   --line: rgba(255, 255, 255, .14);
-  --glass: rgba(8, 12, 26, .62);
+  --glass: rgba(8, 12, 26, .66);
 }
 
 * { box-sizing: border-box; }
@@ -21,76 +22,46 @@ html, body {
   touch-action: none;
 }
 
-/* ==================== 舞台大屏 stage.html ==================== */
-#stage-canvas {
+#stage-canvas, #phone-canvas {
   position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 }
 
+/* ==================== 舞台大屏 stage.html ==================== */
 .stage-hud {
   position: fixed; inset: 0; pointer-events: none; z-index: 10;
   display: flex; flex-direction: column; justify-content: space-between;
-  padding: 24px 32px;
+  padding: 22px 28px;
 }
-
 .stage-top {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 18px;
 }
 
-.stage-brand {
-  display: flex; flex-direction: column; gap: 2px;
-}
-.stage-kicker {
-  font-size: 11px; letter-spacing: .28em; color: var(--dim); text-transform: uppercase;
-}
+.stage-brand { display: flex; flex-direction: column; gap: 4px; }
+.stage-kicker { font-size: 10.5px; letter-spacing: .26em; color: var(--dim); text-transform: uppercase; }
 .stage-title {
   font-size: 22px; font-weight: 800; letter-spacing: .12em;
-  background: linear-gradient(90deg, #fff 0%, var(--cyan) 55%, var(--gold) 100%);
+  background: linear-gradient(90deg, #fff 0%, var(--cyan) 50%, var(--gold) 100%);
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
 }
-
-/* 顶部中央唤醒度能量条 */
-.wake-panel {
-  flex: 0 1 460px;
-  padding: 12px 20px 14px; border-radius: 18px;
-  background: var(--glass);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, .42);
+.ring-legend {
+  display: flex; align-items: center; gap: 12px; margin-top: 6px; flex-wrap: wrap;
 }
-.wake-row {
-  display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px;
+.legend-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; color: rgba(255, 255, 255, .78);
 }
-.wake-phase {
-  font-size: 13px; font-weight: 700; letter-spacing: .16em; color: var(--cyan);
-}
-.wake-phase.bloom { color: var(--gold); text-shadow: 0 0 14px rgba(255, 212, 121, .7); }
-.wake-pct {
-  font-size: 26px; font-weight: 900; letter-spacing: .04em;
-  font-variant-numeric: tabular-nums; color: #fff;
-}
-.wake-bar {
-  height: 8px; border-radius: 999px; overflow: hidden;
-  background: rgba(255, 255, 255, .1);
-}
-.wake-fill {
-  height: 100%; width: 0%; border-radius: 999px;
-  background: linear-gradient(90deg, #3bf0ff, #a78bfa, #ff4fa3, #ffd479);
-  box-shadow: 0 0 18px rgba(59, 240, 255, .75);
-  transition: width .12s linear;
-}
-.wake-milestones {
-  display: flex; justify-content: space-between; margin-top: 6px;
-  font-size: 10px; letter-spacing: .08em; color: rgba(255, 255, 255, .42);
+.legend-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  box-shadow: 0 0 10px currentColor;
 }
 
-/* 右上角在线状态 + 导播控台 */
 .stage-right {
-  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
   pointer-events: auto;
 }
 .live-pill {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 7px 14px; border-radius: 999px;
+  padding: 6px 14px; border-radius: 999px;
   background: var(--glass); border: 1px solid var(--line);
   backdrop-filter: blur(14px); font-size: 12px; font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -101,7 +72,7 @@ html, body {
 }
 .live-dot.online { background: #2ee59d; box-shadow: 0 0 10px #2ee59d; }
 
-.ctrl-bar {
+.ctrl-row {
   display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
 }
 .ctrl-btn {
@@ -109,18 +80,19 @@ html, body {
   background: var(--glass); border: 1px solid var(--line);
   color: var(--dim); font: 600 11.5px/1.2 inherit; letter-spacing: .06em;
   backdrop-filter: blur(12px);
-  transition: all .18s ease;
+  transition: all .16s ease;
 }
 .ctrl-btn:hover { color: #fff; border-color: rgba(255, 255, 255, .36); }
 .ctrl-btn.on { color: #050814; background: var(--cyan); border-color: var(--cyan); }
+.ctrl-btn.gold.on { color: #050814; background: var(--gold); border-color: var(--gold); }
 
-/* 右下角扫码加入二维码卡片 */
+/* 右下角扫码加入卡片 */
 .qr-card {
-  position: fixed; right: 28px; bottom: 26px; z-index: 20;
+  position: fixed; right: 26px; bottom: 24px; z-index: 20;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 14px; border-radius: 18px;
-  background: rgba(10, 14, 30, .82);
-  border: 1px solid rgba(59, 240, 255, .35);
+  padding: 13px; border-radius: 18px;
+  background: rgba(10, 14, 30, .84);
+  border: 1px solid rgba(59, 240, 255, .36);
   backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 16px 48px rgba(0, 0, 0, .55);
   pointer-events: auto; cursor: pointer;
@@ -129,34 +101,29 @@ html, body {
 .qr-card.hidden { opacity: 0; pointer-events: none; transform: translateY(18px); }
 .qr-card.large { transform: scale(1.55); transform-origin: bottom right; }
 .qr-box {
-  width: 136px; height: 136px; border-radius: 12px; padding: 8px;
+  width: 134px; height: 134px; border-radius: 12px; padding: 8px;
   background: #fff; display: grid; place-items: center;
 }
 .qr-box img { width: 100%; height: 100%; display: block; border-radius: 4px; }
-.qr-label {
-  font-size: 11.5px; font-weight: 700; letter-spacing: .12em; color: #fff;
-}
-.qr-sub {
-  font-size: 10px; color: var(--dim); letter-spacing: .06em;
-}
+.qr-label { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; color: #fff; }
+.qr-sub { font-size: 10px; color: var(--dim); letter-spacing: .06em; }
 
-/* 大屏启动遮罩（解锁舞台主音响） */
 .stage-start-mask {
   position: fixed; inset: 0; z-index: 50;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-  background: radial-gradient(circle at 50% 45%, rgba(20, 32, 72, .85), rgba(4, 6, 16, .97) 68%);
+  background: radial-gradient(circle at 50% 45%, rgba(20, 32, 72, .86), rgba(4, 6, 16, .97) 68%);
   backdrop-filter: blur(10px);
   text-align: center; padding: 24px;
   transition: opacity .45s ease, visibility .45s ease;
 }
 .stage-start-mask.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
 .stage-start-mask h1 {
-  margin: 0; font-size: clamp(28px, 4vw, 46px); font-weight: 900; letter-spacing: .18em;
+  margin: 0; font-size: clamp(28px, 4vw, 46px); font-weight: 900; letter-spacing: .16em;
   background: linear-gradient(120deg, #fff, var(--cyan), var(--gold));
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
 }
 .stage-start-mask p {
-  margin: 0; max-width: 520px; font-size: 14px; line-height: 1.8; color: var(--dim);
+  margin: 0; max-width: 540px; font-size: 14px; line-height: 1.85; color: var(--dim);
 }
 .primary-cta {
   padding: 15px 38px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .85);
@@ -170,68 +137,51 @@ html, body {
 /* ==================== 观众手机页 phone.html ==================== */
 .phone-wrap {
   position: fixed; inset: 0;
-  display: flex; flex-direction: column;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(59, 240, 255, .14) 0%, transparent 52%),
-    radial-gradient(ellipse at 50% 100%, rgba(255, 79, 163, .14) 0%, transparent 52%),
-    #040610;
-  transition: box-shadow .5s ease;
+    radial-gradient(circle at 50% 48%, rgba(36, 48, 96, .35) 0%, #040610 70%);
 }
-.phone-wrap.bloom {
-  box-shadow: inset 0 0 60px rgba(255, 212, 121, .42);
-}
-
-#phone-canvas {
-  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
-}
-
 .phone-top {
-  position: relative; z-index: 10; pointer-events: none;
-  padding: calc(14px + env(safe-area-inset-top)) 16px 10px;
-  display: flex; flex-direction: column; gap: 10px;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10; pointer-events: none;
+  padding: calc(12px + env(safe-area-inset-top)) 14px 8px;
+  display: flex; flex-direction: column; gap: 8px;
 }
 .phone-header {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .my-badge {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 13px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 999px;
   background: var(--glass); border: 1px solid var(--line);
-  backdrop-filter: blur(12px); font-size: 12.5px; font-weight: 800;
-  letter-spacing: .06em;
+  backdrop-filter: blur(12px); font-size: 12px; font-weight: 800; letter-spacing: .06em;
 }
 .my-swatch {
   width: 10px; height: 10px; border-radius: 50%;
-  box-shadow: 0 0 12px currentColor;
+  box-shadow: 0 0 10px currentColor;
 }
 .phone-actions {
   display: flex; align-items: center; gap: 6px; pointer-events: auto;
 }
-
-.phone-sync-card {
-  padding: 10px 14px; border-radius: 14px;
+.phone-subbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 12px; border-radius: 12px;
   background: var(--glass); border: 1px solid var(--line);
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px); font-size: 11.5px; color: var(--dim);
 }
-.phone-sync-row {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 6px; font-size: 11.5px;
-}
-.phone-sync-row b { font-size: 15px; font-variant-numeric: tabular-nums; color: #fff; }
+.phone-subbar b { color: var(--gold); font-variant-numeric: tabular-nums; }
 
-.phone-lanes-hint {
-  position: fixed; left: 0; right: 0;
-  bottom: calc(22px + env(safe-area-inset-bottom));
+.phone-bottom {
+  position: fixed; left: 12px; right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
   z-index: 10; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 0 16px;
 }
-.lane-labels {
-  width: 100%; display: grid; grid-template-columns: repeat(5, 1fr);
-  text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .12em;
-  color: rgba(255, 255, 255, .52);
+.phone-legend {
+  display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
+}
+.phone-btns {
+  display: flex; align-items: center; gap: 8px; pointer-events: auto;
 }
 .phone-tip {
-  font-size: 11.5px; letter-spacing: .12em; color: rgba(255, 255, 255, .64);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, .85);
+  font-size: 11px; letter-spacing: .1em; color: rgba(255, 255, 255, .62);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .85);
 }

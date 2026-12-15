@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>音浪星树 · 观众发射台</title>
-<link rel="stylesheet" href="css/tree.css?v=1">
-<script src="js/tree-net.js?v=1"></script>
-<script src="js/tree-audio.js?v=1"></script>
+<title>宇宙八音盒 · 手机星环共创盘</title>
+<link rel="stylesheet" href="css/tree.css?v=2">
+<script src="js/tree-net.js?v=2"></script>
+<script src="js/tree-audio.js?v=2"></script>
 </head>
 <body>
 
-<div class="phone-wrap" id="phone-wrap">
+<div class="phone-wrap">
   <canvas id="phone-canvas"></canvas>
 
   <div class="phone-top">
@@ -23,26 +23,30 @@
       <div class="phone-actions">
         <span class="live-pill" style="padding:5px 10px;font-size:11px;">
           <span class="live-dot" id="net-dot"></span>
-          <span id="net-text">连接大屏…</span>
+          <span id="net-text">连接中…</span>
         </span>
         <button type="button" class="ctrl-btn" id="btn-mute">声音</button>
       </div>
     </div>
 
-    <div class="phone-sync-card">
-      <div class="phone-sync-row">
-        <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.1em;">I. 沉睡微风</span>
-        <span>大屏唤醒 <b id="sync-pct">0%</b></span>
-      </div>
-      <div class="wake-bar"><div class="wake-fill" id="sync-fill"></div></div>
+    <div class="phone-subbar">
+      <span id="scale-label">星海卡农 · D大调</span>
+      <span>我的星石 <b id="my-gem-count">0/4</b></span>
     </div>
   </div>
 
-  <div class="phone-lanes-hint">
-    <div class="lane-labels">
-      <span>D5</span><span>E5</span><span>F#5</span><span>A5</span><span>B5</span>
+  <div class="phone-bottom">
+    <div class="phone-legend">
+      <span class="legend-item"><span class="legend-dot" style="background:#ffd479;color:#ffd479"></span>贝斯</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#a78bfa;color:#a78bfa"></span>弦乐</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#3bf0ff;color:#3bf0ff"></span>钢琴</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#ff4fa3;color:#ff4fa3"></span>风铃</span>
     </div>
-    <div class="phone-tip">在任意星轨向上划动或轻点 · 向大屏发射星光音符</div>
+    <div class="phone-btns">
+      <button type="button" class="ctrl-btn gold on" id="btn-magic">随机灵光</button>
+      <button type="button" class="ctrl-btn" id="btn-clear-mine">清空我的星石</button>
+    </div>
+    <div class="phone-tip">点按嵌入宝石 · 按住宝石可在星环上自由拖拽改写旋律</div>
   </div>
 </div>
 
@@ -50,15 +54,17 @@
 (function () {
   'use strict';
 
+  var RINGS = window.ORBIT_AUDIO.RINGS;
+  var phoneSynth = window.ORBIT_AUDIO.createPhoneSynth();
+
   var params = new URLSearchParams(location.search);
   var room = params.get('room') || '1219';
 
-  // 为每位观众生成持久化专属颜色与星标编号（大屏上会同步显示你的编号！）
   var PALETTE = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
-  var uid = localStorage.getItem('yyh_tree_uid') || ('u' + Math.random().toString(36).slice(2, 9));
-  localStorage.setItem('yyh_tree_uid', uid);
-  var num = parseInt(localStorage.getItem('yyh_tree_num') || String(Math.floor(Math.random() * 99) + 1), 10);
-  localStorage.setItem('yyh_tree_num', String(num));
+  var uid = localStorage.getItem('yyh_orb_uid') || ('u' + Math.random().toString(36).slice(2, 9));
+  localStorage.setItem('yyh_orb_uid', uid);
+  var num = parseInt(localStorage.getItem('yyh_orb_num') || String(Math.floor(Math.random() * 99) + 1), 10);
+  localStorage.setItem('yyh_orb_num', String(num));
   var myTag = '#' + String(num).padStart(2, '0');
   var myColor = PALETTE[num % PALETTE.length];
 
@@ -67,64 +73,19 @@
   swatch.style.color = myColor;
   document.getElementById('my-tag').textContent = '我的星标 ' + myTag;
 
-  var phoneAudio = window.TREE_AUDIO.createPhoneAudio();
-  var bloomMode = false;
-  var myShots = 0;
+  // ==================== 状态与同步 ====================
+  var MAX_GEMS = 4;
+  var myGems = []; // [{ step, ring, flash }]
+  var scaleKey = 'canon';
+  var bpm = 112;
+  var stepFloat = 0;
+  var lastTriggeredStep = -1;
+  var ripples = [];
 
-  // ==================== 实时连接大屏 ====================
-  var netDot = document.getElementById('net-dot');
-  var netText = document.getElementById('net-text');
-  var syncPhase = document.getElementById('sync-phase');
-  var syncPct = document.getElementById('sync-pct');
-  var syncFill = document.getElementById('sync-fill');
-  var phoneWrap = document.getElementById('phone-wrap');
-
-  var net = window.TREE_NET.createClient({
-    room: room,
-    role: 'p',
-    onStatus: function (st) {
-      netDot.classList.toggle('online', st === 'online');
-      netText.textContent = st === 'online' ? '已连大屏' : '连接中…';
-    },
-    onConnect: function () {
-      net.publish('join', { uid: uid, tag: myTag, color: myColor });
-    },
-    onMessage: function (topic, data) {
-      if (topic === 'state' && data) {
-        var w = Math.max(0, Math.min(100, data.wake || 0));
-        syncPct.textContent = w + '%';
-        syncFill.style.width = w + '%';
-        if (data.phase) syncPhase.textContent = data.phase;
-        bloomMode = !!data.bloom;
-        phoneWrap.classList.toggle('bloom', bloomMode);
-        syncPhase.style.color = bloomMode ? '#ffd479' : '#3bf0ff';
-      }
-    }
-  });
-  net.subscribe('state');
-  net.connect();
-
-  // 每 25 秒保活席位心跳
-  setInterval(function () {
-    net.publish('join', { uid: uid, tag: myTag, color: myColor });
-  }, 25000);
-
-  var btnMute = document.getElementById('btn-mute');
-  btnMute.addEventListener('click', function () {
-    phoneAudio.init();
-    var next = !phoneAudio.isMuted();
-    phoneAudio.setMuted(next);
-    btnMute.classList.toggle('on', next);
-    btnMute.textContent = next ? '静音' : '声音';
-  });
-
-  // ==================== 5 轨星弦声波发射台渲染 ====================
   var canvas = document.getElementById('phone-canvas');
   var ctx = canvas.getContext('2d');
   var W = 375, H = 667, DPR = 1;
-  var laneGlow = [0, 0, 0, 0, 0];
-  var orbs = [];
-  var rings = [];
+  var CX = 187, CY = 330, INNER_R = 44, RING_W = 30, OUTER_R = 164;
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -133,158 +94,319 @@
     canvas.width = Math.floor(W * DPR);
     canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    CX = W * 0.5;
+    CY = H * 0.50;
+    var maxR = Math.min(W * 0.45, (H - 250) * 0.48);
+    maxR = Math.max(120, maxR);
+    INNER_R = maxR * 0.24;
+    RING_W = (maxR - INNER_R) / 4;
+    OUTER_R = INNER_R + RING_W * 4;
   }
   resize();
   window.addEventListener('resize', resize);
 
-  var lastShotAt = 0;
+  function cellCenter(step, ring) {
+    var ang = -Math.PI / 2 + ((step + 0.5) / 16) * Math.PI * 2;
+    var rad = INNER_R + (ring + 0.5) * RING_W;
+    return { x: CX + Math.cos(ang) * rad, y: CY + Math.sin(ang) * rad, ang: ang };
+  }
 
-  function fireOrb(clientX, clientY) {
-    var now = performance.now();
-    if (now - lastShotAt < 95) return; // 防连点刷屏限流，保证悦耳节奏感
-    lastShotAt = now;
+  function hitTestCell(x, y) {
+    var dx = x - CX, dy = y - CY;
+    var dist = Math.hypot(dx, dy);
+    if (dist < INNER_R * 0.85 || dist > OUTER_R + 18) return null;
+    var ring = Math.max(0, Math.min(3, Math.floor((dist - INNER_R) / RING_W)));
+    var ang = Math.atan2(dy, dx) + Math.PI / 2;
+    if (ang < 0) ang += Math.PI * 2;
+    var step = Math.floor((ang / (Math.PI * 2)) * 16) % 16;
+    return { step: step, ring: ring };
+  }
 
-    var lane = Math.max(0, Math.min(4, Math.floor((clientX / W) * 5)));
-    laneGlow[lane] = 1.0;
-    myShots++;
+  function updateGemCountUI() {
+    document.getElementById('my-gem-count').textContent = myGems.length + '/' + MAX_GEMS;
+  }
 
-    // 1. 手机端立刻奏响纯净 D 大调五声音阶水晶竖琴（零杂音）
-    phoneAudio.playShootNote(lane, bloomMode);
+  // ==================== 实时连接大屏 ====================
+  var netDot = document.getElementById('net-dot');
+  var netText = document.getElementById('net-text');
+  var scaleLabel = document.getElementById('scale-label');
 
-    // 2. 震动反馈
-    if (navigator.vibrate) {
-      try { navigator.vibrate(12); } catch (e) {}
+  var net = window.TREE_NET.createClient({
+    room: room,
+    role: 'p',
+    onStatus: function (st) {
+      netDot.classList.toggle('online', st === 'online');
+      netText.textContent = st === 'online' ? '已连星环' : '连接中…';
+    },
+    onConnect: function () {
+      publishGems(null);
+    },
+    onMessage: function (topic, data) {
+      if (topic === 'clock' && data) {
+        if (typeof data.bpm === 'number') bpm = data.bpm;
+        if (data.scale) scaleKey = data.scale;
+        if (data.scaleName) scaleLabel.textContent = data.scaleName + ' · ' + bpm + ' BPM';
+        if (typeof data.step === 'number') {
+          // 锁相校正：避免网络抖动跳针，同时精准对齐大屏节拍
+          var diff = data.step - stepFloat;
+          if (diff < -8) diff += 16;
+          if (diff > 8) diff -= 16;
+          if (Math.abs(diff) > 0.65) stepFloat = data.step;
+          else stepFloat = (stepFloat + diff * 0.35 + 16) % 16;
+
+          onStepHit(data.step);
+        }
+      } else if (topic === 'clear_all') {
+        myGems = [];
+        updateGemCountUI();
+      }
     }
+  });
+  net.subscribe('clock');
+  net.subscribe('clear_all');
+  net.connect();
 
-    // 3. 实时发送给舞台大屏（大屏底部立刻升起带我编号的流星光弹！）
-    net.publish('shoot', {
+  function publishGems(lastPlaced) {
+    var payload = {
       uid: uid,
       tag: myTag,
       color: myColor,
-      lane: lane
-    });
-
-    // 4. 手机屏幕本地光弹冲出顶部动画
-    var laneX = (lane + 0.5) * (W / 5);
-    orbs.push({
-      x: laneX,
-      y: Math.max(H * 0.35, clientY),
-      vy: -980 - Math.random() * 220,
-      color: bloomMode ? '#ffd479' : myColor,
-      trail: []
-    });
-    rings.push({ x: laneX, y: clientY, r: 8, a: 0.9, color: myColor });
+      gems: myGems.map(function (g) { return { step: g.step, ring: g.ring }; })
+    };
+    if (lastPlaced) payload.lastPlaced = lastPlaced;
+    net.publish('sync_gems', payload);
+    updateGemCountUI();
   }
 
-  // 支持多指轻点或向上划动连发
-  var touches = {};
-  window.addEventListener('pointerdown', function (ev) {
-    if (ev.target && ev.target.closest && ev.target.closest('.phone-actions')) return;
-    phoneAudio.init();
-    touches[ev.pointerId] = { x: ev.clientX, y: ev.clientY, fired: false };
-    fireOrb(ev.clientX, ev.clientY);
-    touches[ev.pointerId].fired = true;
-  }, { passive: true });
+  // 每 30 秒保活同步一次，防止大屏清掉离线席位
+  setInterval(function () { publishGems(null); }, 30000);
+
+  /** 当大屏扫描指针扫过某拍时：若这一拍有我放的宝石，手机同步震动并奏响星光回声！ */
+  function onStepHit(step) {
+    if (step === lastTriggeredStep) return;
+    lastTriggeredStep = step;
+    var hitAny = false;
+    for (var i = 0; i < myGems.length; i++) {
+      var g = myGems[i];
+      if (g.step === step) {
+        hitAny = true;
+        g.flash = 1.0;
+        phoneSynth.playGemEcho(scaleKey, g.step, g.ring, false);
+        var pos = cellCenter(g.step, g.ring);
+        ripples.push({ x: pos.x, y: pos.y, r: 6, maxR: 42, color: RINGS[g.ring].color, a: 0.95 });
+      }
+    }
+    if (hitAny && navigator.vibrate) {
+      try { navigator.vibrate(14); } catch (e) {}
+    }
+  }
+
+  // ==================== 交互：点按嵌入 + 按住自由拖拽宝石 ====================
+  var dragGem = null;
+  var dragMoved = false;
+  var dragOrigCell = null;
+
+  canvas.addEventListener('pointerdown', function (ev) {
+    phoneSynth.init();
+    var cell = hitTestCell(ev.clientX, ev.clientY);
+    if (!cell) return;
+
+    var idx = myGems.findIndex(function (g) { return g.step === cell.step && g.ring === cell.ring; });
+    if (idx >= 0) {
+      // 按中已有宝石：准备拖拽移动（若未拖动就抬手则删除）
+      dragGem = myGems[idx];
+      dragMoved = false;
+      dragOrigCell = { step: cell.step, ring: cell.ring };
+    } else {
+      // 空格直接嵌入新宝石（超出上限 4 颗则移动最早那颗）
+      if (myGems.length >= MAX_GEMS) myGems.shift();
+      var ng = { step: cell.step, ring: cell.ring, flash: 1.0 };
+      myGems.push(ng);
+      dragGem = ng;
+      dragMoved = true;
+      phoneSynth.playGemEcho(scaleKey, ng.step, ng.ring, true);
+      var pos = cellCenter(ng.step, ng.ring);
+      ripples.push({ x: pos.x, y: pos.y, r: 4, maxR: 34, color: RINGS[ng.ring].color, a: 0.85 });
+      publishGems({ step: ng.step, ring: ng.ring });
+    }
+  });
 
   window.addEventListener('pointermove', function (ev) {
-    var t = touches[ev.pointerId];
-    if (!t) return;
-    var dy = t.y - ev.clientY;
-    var dx = Math.abs(ev.clientX - t.x);
-    // 向上滑过 52px 或跨到相邻星轨时再次触发连发，像拨动五根琴弦！
-    var oldLane = Math.floor((t.x / W) * 5);
-    var newLane = Math.floor((ev.clientX / W) * 5);
-    if (dy > 52 || (newLane !== oldLane && dx > 28)) {
-      t.x = ev.clientX;
-      t.y = ev.clientY;
-      fireOrb(ev.clientX, ev.clientY);
-    }
+    if (!dragGem) return;
+    var cell = hitTestCell(ev.clientX, ev.clientY);
+    if (!cell) return;
+    if (cell.step === dragGem.step && cell.ring === dragGem.ring) return;
+
+    // 不与自己另一颗宝石重叠
+    var occupied = myGems.some(function (g) { return g !== dragGem && g.step === cell.step && g.ring === cell.ring; });
+    if (occupied) return;
+
+    dragGem.step = cell.step;
+    dragGem.ring = cell.ring;
+    dragGem.flash = 0.9;
+    dragMoved = true;
+    phoneSynth.playGemEcho(scaleKey, cell.step, cell.ring, true);
+    publishGems({ step: cell.step, ring: cell.ring });
   }, { passive: true });
 
-  function endTouch(ev) { delete touches[ev.pointerId]; }
-  window.addEventListener('pointerup', endTouch, { passive: true });
-  window.addEventListener('pointercancel', endTouch, { passive: true });
+  function finishDrag() {
+    if (!dragGem) return;
+    if (!dragMoved && dragOrigCell) {
+      // 原地轻点已有宝石 -> 移除
+      var idx = myGems.indexOf(dragGem);
+      if (idx >= 0) myGems.splice(idx, 1);
+      publishGems(null);
+    }
+    dragGem = null;
+    dragOrigCell = null;
+  }
+  window.addEventListener('pointerup', finishDrag, { passive: true });
+  window.addEventListener('pointercancel', finishDrag, { passive: true });
 
+  // 底部按钮：随机灵光 & 清空 & 静音
+  document.getElementById('btn-magic').addEventListener('click', function () {
+    phoneSynth.init();
+    myGems = [];
+    var used = {};
+    var ringsPick = [0, 1, 2, 3].sort(function () { return Math.random() - 0.5; }).slice(0, 3);
+    for (var i = 0; i < ringsPick.length; i++) {
+      var r = ringsPick[i];
+      var s = r === 0 ? [0, 4, 8, 12][Math.floor(Math.random() * 4)] : Math.floor(Math.random() * 16);
+      var key = s + '_' + r;
+      if (used[key]) continue;
+      used[key] = true;
+      myGems.push({ step: s, ring: r, flash: 1.0 });
+      var pos = cellCenter(s, r);
+      ripples.push({ x: pos.x, y: pos.y, r: 4, maxR: 36, color: RINGS[r].color, a: 0.9 });
+    }
+    if (myGems.length > 0) phoneSynth.playGemEcho(scaleKey, myGems[0].step, myGems[0].ring, true);
+    publishGems(myGems[myGems.length - 1]);
+  });
+
+  document.getElementById('btn-clear-mine').addEventListener('click', function () {
+    myGems = [];
+    publishGems(null);
+  });
+
+  var btnMute = document.getElementById('btn-mute');
+  btnMute.addEventListener('click', function () {
+    phoneSynth.init();
+    var next = !phoneSynth.isMuted();
+    phoneSynth.setMuted(next);
+    btnMute.classList.toggle('on', next);
+    btnMute.textContent = next ? '静音' : '声音';
+  });
+
+  // ==================== 60fps 手机端星环渲染 ====================
   var lastTs = performance.now();
   function frame(ts) {
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
 
+    // 本地平滑插值指针（即使偶尔丢一包，手机指针依然丝滑转动并在扫过自己宝石时触发）
+    stepFloat = (stepFloat + dt * (bpm / 30)) % 16;
+    var localStep = Math.floor(stepFloat);
+    if (localStep !== lastTriggeredStep) {
+      onStepHit(localStep);
+    }
+
     ctx.clearRect(0, 0, W, H);
 
-    // 绘制 5 条纵向星弦发射轨
-    var colW = W / 5;
-    for (var i = 0; i < 5; i++) {
-      laneGlow[i] = Math.max(0, laneGlow[i] - dt * 2.6);
-      var cx = (i + 0.5) * colW;
-      var g = laneGlow[i];
-
-      var grad = ctx.createLinearGradient(cx, H * 0.22, cx, H * 0.90);
-      grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(0.5, g > 0.05 ? myColor : 'rgba(255,255,255,0.16)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-
-      ctx.strokeStyle = grad;
-      ctx.globalAlpha = 0.28 + g * 0.72;
-      ctx.lineWidth = 1.5 + g * 3.5;
+    // 1. 4 圈同心乐器环底色与刻度
+    for (var r = 0; r < 4; r++) {
+      ctx.strokeStyle = RINGS[r].color;
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = RING_W - 3;
       ctx.beginPath();
-      ctx.moveTo(cx, H * 0.20);
-      ctx.lineTo(cx, H * 0.88);
+      ctx.arc(CX, CY, INNER_R + (r + 0.5) * RING_W, 0, Math.PI * 2);
       ctx.stroke();
-
-      // 轨道底部能量节点
-      ctx.fillStyle = g > 0.05 ? '#ffffff' : myColor;
-      ctx.globalAlpha = 0.35 + g * 0.65;
-      ctx.beginPath();
-      ctx.arc(cx, H * 0.82, 5 + g * 6, 0, Math.PI * 2);
-      ctx.fill();
     }
     ctx.globalAlpha = 1;
 
-    // 冲向顶部屏幕外（飞入大屏）的星光球
-    for (var oi = orbs.length - 1; oi >= 0; oi--) {
-      var o = orbs[oi];
-      o.y += o.vy * dt;
-      o.trail.push({ x: o.x, y: o.y });
-      if (o.trail.length > 10) o.trail.shift();
-      if (o.y < -60) { orbs.splice(oi, 1); continue; }
+    for (var rb = 0; rb <= 4; rb++) {
+      ctx.strokeStyle = rb === 4 ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(CX, CY, INNER_R + rb * RING_W, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    for (var s = 0; s < 16; s++) {
+      var ang = -Math.PI / 2 + (s / 16) * Math.PI * 2;
+      var isBar = (s % 4 === 0);
+      ctx.strokeStyle = isBar ? 'rgba(255, 212, 121, 0.38)' : 'rgba(255, 255, 255, 0.10)';
+      ctx.lineWidth = isBar ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(CX + Math.cos(ang) * INNER_R, CY + Math.sin(ang) * INNER_R);
+      ctx.lineTo(CX + Math.cos(ang) * OUTER_R, CY + Math.sin(ang) * OUTER_R);
+      ctx.stroke();
+    }
+
+    // 2. 同步金色扫描指针
+    var sweepAng = -Math.PI / 2 + (stepFloat / 16) * Math.PI * 2;
+    ctx.save();
+    ctx.strokeStyle = '#ffd479';
+    ctx.lineWidth = 2.2;
+    ctx.shadowColor = '#ffd479';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(CX + Math.cos(sweepAng) * (INNER_R * 0.5), CY + Math.sin(sweepAng) * (INNER_R * 0.5));
+    ctx.lineTo(CX + Math.cos(sweepAng) * (OUTER_R + 8), CY + Math.sin(sweepAng) * (OUTER_R + 8));
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. 我放置的星光宝石
+    for (var i = 0; i < myGems.length; i++) {
+      var g = myGems[i];
+      g.flash = Math.max(0, (g.flash || 0) - dt * 3.2);
+      var pos = cellCenter(g.step, g.ring);
+      var col = RINGS[g.ring].color;
+      var sz = Math.min(RING_W * 0.38, 10 + g.flash * 5);
 
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (var k = 1; k < o.trail.length; k++) {
-        var frac = k / o.trail.length;
-        ctx.strokeStyle = o.color;
-        ctx.globalAlpha = frac * 0.85;
-        ctx.lineWidth = frac * 10;
-        ctx.beginPath();
-        ctx.moveTo(o.trail[k - 1].x, o.trail[k - 1].y);
-        ctx.lineTo(o.trail[k].x, o.trail[k].y);
-        ctx.stroke();
-      }
+      ctx.translate(pos.x, pos.y);
+      ctx.rotate(pos.ang + Math.PI / 4);
+      ctx.fillStyle = col;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 14 + g.flash * 18;
+      ctx.fillRect(-sz * 0.72, -sz * 0.72, sz * 1.44, sz * 1.44);
       ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = o.color;
-      ctx.shadowBlur = 22;
       ctx.beginPath();
-      ctx.arc(o.x, o.y, 8, 0, Math.PI * 2);
+      ctx.arc(0, 0, sz * 0.34, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 触点涟漪
-    for (var ri = rings.length - 1; ri >= 0; ri--) {
-      var r = rings[ri];
-      r.r += 160 * dt;
-      r.a -= dt * 2.2;
-      if (r.a <= 0) { rings.splice(ri, 1); continue; }
-      ctx.strokeStyle = r.color;
-      ctx.globalAlpha = r.a;
+    // 4. 共振涟漪
+    for (var ri = ripples.length - 1; ri >= 0; ri--) {
+      var rp = ripples[ri];
+      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 8);
+      rp.a -= dt * 2.4;
+      if (rp.a <= 0) { ripples.splice(ri, 1); continue; }
+      ctx.strokeStyle = rp.color;
+      ctx.globalAlpha = rp.a;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
+
+    // 5. 盘面中心徽章
+    ctx.fillStyle = 'rgba(8, 12, 26, 0.9)';
+    ctx.strokeStyle = 'rgba(255, 212, 121, 0.42)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(CX, CY, INNER_R * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.font = '800 13px -apple-system, sans-serif';
+    ctx.fillText(myTag, CX, CY + 5);
   }
 
   requestAnimationFrame(frame);
