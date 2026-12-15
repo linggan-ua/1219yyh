@@ -18,12 +18,12 @@
   document.head.appendChild(base);
 })();
 </script>
-<link rel="stylesheet" href="css/saber.css?v=2">
+<link rel="stylesheet" href="css/saber.css?v=3">
 <script src="aframe.min.js"></script>
 <script src="aframe-ar.js"></script>
-<script src="js/saber-audio.js?v=2"></script>
-<script src="js/saber-ar.js?v=2"></script>
-<script src="js/saber-game.js?v=2"></script>
+<script src="js/saber-audio.js?v=3"></script>
+<script src="js/saber-ar.js?v=3"></script>
+<script src="js/saber-game.js?v=3"></script>
 </head>
 <body>
 
@@ -35,12 +35,14 @@
   <a-entity light="type: ambient; color: #ffffff; intensity: 0.95"></a-entity>
   <a-entity light="type: directional; color: #e0f7ff; intensity: 0.9" position="1 2 2"></a-entity>
 
-  <!-- 严格对齐官方 cubemap.html 稳锚参数 + 1.2s 手持挥剑防抖保持 -->
+  <!-- 严格对齐官方 cubemap.html 正交标定（禁用 AR.js 内置冻结矩阵平均），由 SABER_AR 二阶 1-Euro 滤波器在相机空间丝滑稳锚 -->
   <a-marker id="ar-marker" type="pattern" url="assets/patterns/pattern-concert-note.patt" emitevents="true">
-    <a-entity id="stage-root" rotation="-90 0 0" position="0 0.5 0" scale="1.06 1.06 1.06">
-      <a-entity ar-beat-saber></a-entity>
-    </a-entity>
+    <a-entity id="stage-probe" rotation="-90 0 0" position="0 0.5 0" scale="1.05 1.05 1.05"></a-entity>
   </a-marker>
+
+  <a-entity id="stage-root">
+    <a-entity ar-beat-saber></a-entity>
+  </a-entity>
 
   <a-entity camera></a-entity>
 </a-scene>
@@ -86,8 +88,8 @@
     <div id="play-hint" class="play-hint">单手握持在屏幕左/右任意处轻划或点击即可挥剑 · 顺箭头斩出 PERFECT</div>
     <div class="bottom-bars">
       <div class="mode-bar">
-        <button type="button" class="mode-tab active" data-track="pulse">星海脉冲</button>
-        <button type="button" class="mode-tab" data-track="chrono">时光超频</button>
+        <button type="button" class="mode-tab active" data-track="canon">星弦卡农</button>
+        <button type="button" class="mode-tab" data-track="ode">欢乐超频</button>
       </div>
       <div class="mode-bar">
         <button type="button" class="mode-tab active" data-diff="casual">畅爽</button>

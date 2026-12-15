@@ -1,27 +1,28 @@
 /**
- * AR 光剑切音块 v2 — Moon Rider 级 3D 视觉与手持手机人体工学玩法引擎
- * - 双 3D 实体悬浮等离子光剑（左红 #ff1f71 / 右蓝 #00f0ff）+ 3D 扇形立体刀光残影
- * - 手持 AR 专属优化：屏幕任意位置（含底部拇指舒适区）轻划 12px 即零延迟驱动 3D 光剑挥砍，不挡镜头、不晃手机！
- * - 畅爽模式支持「轻点即斩 + 顺向挥砍暴击 PERFECT」，大师模式支持「三轨严格方向挑战」
- * - 每个音块自带「空间缩圈准星 (Timing Ring)」，解决手机平面看 3D 纵深难卡拍的痛点
+ * AR 光剑切音块 v3 — 硬件音频时钟同步 · 真三维穿块斩击 · 零归零状态机
+ * - 修复结算归零：显式五态回合状态机 (idle -> loading -> playing -> ending -> finished)，自然完赛绝不误触发重开清零
+ * - 修复光剑朝外挥砍：采用三维向量瞄准解算 (Quaternion.setFromUnitVectors)，剑柄前冲、剑身精准穿过目标音块几何中心向内劈斩
+ * - 硬件级音画同步：所有音块 Z 坐标由 AudioBuffer 硬件时钟 (hitTime - songTime) 直接驱动，暂停续玩零漂移
+ * - 锚点超稳零震颤：配合 SABER_AR 二阶 1-Euro 级联姿态滤波，并移除舞台整体随机震屏，跑道稳如钉在舞台大屏上
  */
 (function () {
   'use strict';
 
   var THREE = AFRAME.THREE;
+  var UP_VEC = new THREE.Vector3(0, 1, 0);
 
-  var LANE_X = [-0.46, 0.0, 0.46];
-  var ROW_Y = [-0.18, 0.24];
-  var SPAWN_Z = -5.2;
+  var LANE_X = [-0.44, 0.0, 0.44];
+  var ROW_Y = [-0.16, 0.22];
+  var SPAWN_Z = -4.0;
   var HIT_Z = 0.55;
-  var MISS_Z = 1.32;
+  var MISS_Z = 1.26;
 
   var DIR_VEC = {
-    up: { x: 0, y: -1, rot: 0, slashAngle: Math.PI * 0.5 },
-    down: { x: 0, y: 1, rot: Math.PI, slashAngle: -Math.PI * 0.5 },
-    left: { x: -1, y: 0, rot: -Math.PI / 2, slashAngle: Math.PI },
-    right: { x: 1, y: 0, rot: Math.PI / 2, slashAngle: 0 },
-    any: { x: 0, y: 1, rot: 0, slashAngle: -Math.PI * 0.35 }
+    up: { x: 0, y: -1, rot: 0 },
+    down: { x: 0, y: 1, rot: Math.PI },
+    left: { x: -1, y: 0, rot: -Math.PI / 2 },
+    right: { x: 1, y: 0, rot: Math.PI / 2 },
+    any: { x: 0, y: 1, rot: 0 }
   };
 
   function makeGlowTex() {
@@ -51,7 +52,6 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 256, 256);
 
-    // 双层霓虹倒角边框
     ctx.strokeStyle = colorHex;
     ctx.lineWidth = 16;
     ctx.shadowColor = colorHex;
@@ -63,7 +63,6 @@
     ctx.shadowBlur = 0;
     ctx.strokeRect(28, 28, 200, 200);
 
-    // 醒目 Beat Saber 风格 V 型发光箭头或中心能量点
     ctx.save();
     ctx.translate(128, 128);
     ctx.fillStyle = '#ffffff';
@@ -81,7 +80,6 @@
       ctx.stroke();
     } else {
       ctx.rotate(DIR_VEC[dir].rot);
-      // 经典 Beat Saber 宽翼箭头（一眼看清方向）
       ctx.beginPath();
       ctx.moveTo(0, -68);
       ctx.lineTo(72, 16);
@@ -96,21 +94,24 @@
     return new THREE.CanvasTexture(c);
   }
 
-  /** 3D 刀光扇面渐变贴图 */
+  /** 锐利新月形 3D 等离子剑气贴图（朝向 +X 挥斩弧面） */
   function makeSlashArcTexture(colorHex) {
     var c = document.createElement('canvas');
     c.width = c.height = 256;
     var ctx = c.getContext('2d');
     ctx.translate(128, 128);
-    var g = ctx.createRadialGradient(0, 0, 36, 0, 0, 124);
+
+    var g = ctx.createRadialGradient(0, 0, 48, 0, 0, 122);
     g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.55, colorHex);
+    g.addColorStop(0.42, 'rgba(255,255,255,0)');
+    g.addColorStop(0.68, colorHex);
     g.addColorStop(0.88, '#ffffff');
     g.addColorStop(1.0, 'rgba(255,255,255,0)');
+
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 124, -Math.PI * 0.42, Math.PI * 0.42);
+    ctx.arc(0, 0, 122, -Math.PI * 0.44, Math.PI * 0.44, false);
+    ctx.arc(-22, 0, 96, Math.PI * 0.38, -Math.PI * 0.38, true);
     ctx.closePath();
     ctx.fill();
     return new THREE.CanvasTexture(c);
@@ -132,11 +133,19 @@
     init: function () {
       var self = this;
       var root = this.el.object3D;
+
       this.time = 0;
-      this.trackKey = 'pulse';
+      this.trackKey = 'canon';
       this.difficulty = 'casual';
-      this.finished = false;
+      this.roundState = 'idle'; // 'idle' | 'loading' | 'playing' | 'ending' | 'finished'
+      this._roundToken = 0;
+
+      this.chart = [];
+      this.nextSpawnIdx = 0;
+      this.lastBeatIdx = -1;
       this.isDropSection = false;
+      this.endingTimer = 0;
+      this.endBaseTime = 0;
 
       this.score = 0;
       this.combo = 0;
@@ -144,7 +153,6 @@
       this.hitCount = 0;
       this.totalBlocks = 0;
       this.beatPulse = 0;
-      this.cameraShake = 0;
       this.hasInteracted = false;
 
       this.blocks = [];
@@ -154,9 +162,11 @@
       this.gridBars = [];
       this.trail = [];
 
+      this._tmpBladeDir = new THREE.Vector3();
+
       this.glowTex = makeGlowTex();
-      this.slashTexCyan = makeSlashArcTexture('rgba(0,240,255,0.82)');
-      this.slashTexPink = makeSlashArcTexture('rgba(255,31,113,0.82)');
+      this.slashTexCyan = makeSlashArcTexture('rgba(0,240,255,0.92)');
+      this.slashTexPink = makeSlashArcTexture('rgba(255,31,113,0.92)');
 
       this.faceCache = {};
       ['cyan', 'pink'].forEach(function (col) {
@@ -166,28 +176,26 @@
         });
       });
 
-      // 畅爽模式音块更大 (0.38)，手机上极清晰好切
-      this.blockGeo = new THREE.BoxGeometry(0.37, 0.37, 0.37);
-      this.halfGeoH = new THREE.BoxGeometry(0.37, 0.17, 0.37);
-      this.halfGeoV = new THREE.BoxGeometry(0.17, 0.37, 0.37);
-      this.sparkGeo = new THREE.OctahedronGeometry(0.042, 0);
-      this.timingRingGeo = new THREE.RingGeometry(0.24, 0.265, 4);
+      this.blockGeo = new THREE.BoxGeometry(0.36, 0.36, 0.36);
+      this.halfGeo = new THREE.BoxGeometry(0.36, 0.165, 0.36);
+      this.sparkGeo = new THREE.OctahedronGeometry(0.04, 0);
+      this.timingRingGeo = new THREE.RingGeometry(0.235, 0.26, 4);
 
       this.worldContainer = new THREE.Group();
       root.add(this.worldContainer);
 
-      // 1. Moon Rider 风格 3D 霓虹镜面跑道 + 舞台激光束
+      // 1. 紧凑稳固的 Moon Rider 3D 霓虹跑道
       this.runwayGroup = new THREE.Group();
       this.worldContainer.add(this.runwayGroup);
       this._buildMoonRiderHighway();
 
-      // 2. 左右双持 3D 悬浮等离子光剑
-      this.saberL = this._build3DSaber(0xff1f71, -0.72);
-      this.saberR = this._build3DSaber(0x00f0ff, 0.72);
+      // 2. 双持向内备战的 3D 悬浮等离子光剑（左粉 #ff1f71 / 右青 #00f0ff）
+      this.saberL = this._build3DSaber(0xff1f71, -1);
+      this.saberR = this._build3DSaber(0x00f0ff, 1);
       this.worldContainer.add(this.saberL.pivot);
       this.worldContainer.add(this.saberR.pivot);
 
-      // 3. 音块与切割碎片容器
+      // 3. 音块与切割特效容器
       this.blockGroup = new THREE.Group();
       this.worldContainer.add(this.blockGroup);
       this.fxGroup = new THREE.Group();
@@ -200,88 +208,88 @@
       this._bindControls();
     },
 
-    _buildMoonRiderHighway: function () {
-      var railLen = HIT_Z - SPAWN_Z + 0.5;
-      var centerZ = (HIT_Z + SPAWN_Z) * 0.5;
-      var floorY = -0.52;
+    getTravelTime: function () {
+      return this.difficulty === 'casual' ? 1.72 : 1.40;
+    },
 
-      // 暗黑镜面跑道甲板（衬托音块，即使复杂舞台背景也能一眼看清音块！）
+    _buildMoonRiderHighway: function () {
+      var railLen = HIT_Z - SPAWN_Z + 0.45;
+      var centerZ = (HIT_Z + SPAWN_Z) * 0.5;
+      var floorY = -0.50;
+
       var deckMat = new THREE.MeshBasicMaterial({
-        color: 0x060814, transparent: true, opacity: 0.62, side: THREE.DoubleSide
+        color: 0x060814, transparent: true, opacity: 0.64, side: THREE.DoubleSide
       });
-      var deck = new THREE.Mesh(new THREE.PlaneGeometry(1.56, railLen), deckMat);
+      var deck = new THREE.Mesh(new THREE.PlaneGeometry(1.50, railLen), deckMat);
       deck.rotation.x = -Math.PI / 2;
       deck.position.set(0, floorY, centerZ);
       this.runwayGroup.add(deck);
 
-      // 左右双色高光导轨
       var pinkMat = new THREE.MeshBasicMaterial({ color: 0xff1f71 });
       var cyanMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-      var railGeo = new THREE.BoxGeometry(0.032, 0.022, railLen);
+      var railGeo = new THREE.BoxGeometry(0.03, 0.022, railLen);
       var railL = new THREE.Mesh(railGeo, pinkMat);
-      railL.position.set(-0.78, floorY + 0.01, centerZ);
+      railL.position.set(-0.75, floorY + 0.01, centerZ);
       var railR = new THREE.Mesh(railGeo, cyanMat);
-      railR.position.set(0.78, floorY + 0.01, centerZ);
+      railR.position.set(0.75, floorY + 0.01, centerZ);
       this.runwayGroup.add(railL);
       this.runwayGroup.add(railR);
 
-      // 动态向前流动的速度横格线（营造高速飞行纵深感）
-      var barGeo = new THREE.PlaneGeometry(1.52, 0.025);
+      var barGeo = new THREE.PlaneGeometry(1.46, 0.024);
       var barMat = new THREE.MeshBasicMaterial({
         color: 0x8be9ff, transparent: true, opacity: 0.22,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      for (var g = 0; g < 10; g++) {
+      for (var g = 0; g < 9; g++) {
         var bar = new THREE.Mesh(barGeo, barMat);
         bar.rotation.x = -Math.PI / 2;
-        bar.position.set(0, floorY + 0.006, SPAWN_Z + (g / 10) * railLen);
+        bar.position.set(0, floorY + 0.006, SPAWN_Z + (g / 9) * railLen);
         this.runwayGroup.add(bar);
         this.gridBars.push(bar);
       }
 
-      // 6 座 Moon Rider 尖顶霓虹光门
       this.arches = [];
-      for (var i = 0; i < 6; i++) {
-        var az = SPAWN_Z + (i / 5) * (HIT_Z - SPAWN_Z - 0.5);
+      for (var i = 0; i < 5; i++) {
+        var az = SPAWN_Z + (i / 4) * (HIT_Z - SPAWN_Z - 0.45);
         var col = i % 2 === 0 ? 0x00f0ff : 0xff1f71;
         var aMat = new THREE.MeshBasicMaterial({
-          color: col, transparent: true, opacity: 0.2 + (i / 6) * 0.24,
+          color: col, transparent: true, opacity: 0.20 + (i / 5) * 0.24,
           blending: THREE.AdditiveBlending
         });
         var arch = new THREE.Group();
-        arch.position.set(0, 0.05, az);
+        arch.position.set(0, 0.04, az);
 
-        // 三角拱顶造型
-        var legL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.35, 0.02), aMat);
-        legL.position.set(-0.72, 0.05, 0);
-        legL.rotation.z = -0.36;
+        var legL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.30, 0.02), aMat);
+        legL.position.set(-0.69, 0.05, 0);
+        legL.rotation.z = -0.35;
         var legR = legL.clone();
-        legR.position.x = 0.72;
-        legR.rotation.z = 0.36;
-        arch.add(legL); arch.add(legR);
+        legR.position.x = 0.69;
+        legR.rotation.z = 0.35;
+        arch.add(legL);
+        arch.add(legR);
         this.runwayGroup.add(arch);
         this.arches.push({ group: arch, mat: aMat, baseOp: aMat.opacity });
       }
 
-      // 前方黄金比例打击判定框 (z = HIT_Z)
       this.hitFrameMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0.55,
+        color: 0xffffff, transparent: true, opacity: 0.52,
         blending: THREE.AdditiveBlending
       });
       var hf = new THREE.Group();
       hf.position.set(0, -0.02, HIT_Z);
-      var hTop = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.018, 0.018), this.hitFrameMat);
-      hTop.position.y = 0.56;
-      var hBot = hTop.clone(); hBot.position.y = -0.50;
-      var hL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 1.08, 0.018), this.hitFrameMat);
-      hL.position.set(-0.78, 0.03, 0);
-      var hR = hL.clone(); hR.position.x = 0.78;
+      var hTop = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.018, 0.018), this.hitFrameMat);
+      hTop.position.y = 0.54;
+      var hBot = hTop.clone();
+      hBot.position.y = -0.48;
+      var hL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 1.04, 0.018), this.hitFrameMat);
+      hL.position.set(-0.75, 0.03, 0);
+      var hR = hL.clone();
+      hR.position.x = 0.75;
       hf.add(hTop); hf.add(hBot); hf.add(hL); hf.add(hR);
       this.runwayGroup.add(hf);
 
-      // 高连击 Fever 演唱会侧翼激光束（×4 / ×8 时点亮扫射！）
       this.lasers = [];
-      var laserGeo = new THREE.CylinderGeometry(0.012, 0.028, 3.6, 8);
+      var laserGeo = new THREE.CylinderGeometry(0.012, 0.026, 3.2, 8);
       for (var l = 0; l < 4; l++) {
         var side = l < 2 ? -1 : 1;
         var lCol = side < 0 ? 0xff1f71 : 0x00f0ff;
@@ -290,106 +298,180 @@
           blending: THREE.AdditiveBlending, depthWrite: false
         });
         var beam = new THREE.Mesh(laserGeo, lMat);
-        beam.position.set(side * (1.05 + (l % 2) * 0.35), 0.7, -1.4 - (l % 2) * 1.4);
+        beam.position.set(side * (0.98 + (l % 2) * 0.32), 0.65, -1.1 - (l % 2) * 1.2);
         this.runwayGroup.add(beam);
         this.lasers.push({ mesh: beam, mat: lMat, side: side, phase: l * 1.3 });
       }
     },
 
-    /** 构建 3D 悬浮等离子光剑（金属剑柄 + 炽白剑芯 + 霓虹辉光外鞘） */
-    _build3DSaber: function (hex, restX) {
+    /** 构建 3D 悬浮等离子光剑（局部 +Y 轴为剑锋方向，通过三维目标点向量精确解算朝向） */
+    _build3DSaber: function (hex, sideSign) {
       var pivot = new THREE.Group();
-      pivot.position.set(restX, -0.34, HIT_Z + 0.16);
-
-      var bladeHolder = new THREE.Group();
-      pivot.add(bladeHolder);
+      var holder = new THREE.Group();
+      pivot.add(holder);
 
       var hilt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.024, 0.028, 0.22, 12),
-        new THREE.MeshStandardMaterial({ color: 0x1e2436, roughness: 0.25, metalness: 0.85 })
+        new THREE.CylinderGeometry(0.022, 0.027, 0.23, 12),
+        new THREE.MeshStandardMaterial({ color: 0x1c2235, roughness: 0.25, metalness: 0.86 })
       );
-      bladeHolder.add(hilt);
+      holder.add(hilt);
+
+      var ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.028, 0.028, 0.024, 12),
+        new THREE.MeshBasicMaterial({ color: hex })
+      );
+      ring.position.y = 0.11;
+      holder.add(ring);
 
       var core = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.013, 0.016, 0.86, 10),
+        new THREE.CylinderGeometry(0.012, 0.016, 0.94, 10),
         new THREE.MeshBasicMaterial({ color: 0xffffff })
       );
-      core.position.y = 0.52;
-      bladeHolder.add(core);
+      core.position.y = 0.58;
+      holder.add(core);
 
+      var glowMat = new THREE.MeshBasicMaterial({
+        color: hex, transparent: true, opacity: 0.55,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
       var glow = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.036, 0.042, 0.90, 12),
-        new THREE.MeshBasicMaterial({
-          color: hex, transparent: true, opacity: 0.52,
-          blending: THREE.AdditiveBlending, depthWrite: false
-        })
+        new THREE.CylinderGeometry(0.036, 0.044, 0.98, 12),
+        glowMat
       );
-      glow.position.y = 0.52;
-      bladeHolder.add(glow);
+      glow.position.y = 0.58;
+      holder.add(glow);
 
-      // 待机斜举姿态
-      var sideSign = restX < 0 ? -1 : 1;
-      bladeHolder.rotation.set(-0.38, 0, -sideSign * 0.32);
+      // 待机姿态：剑柄位于左右下侧，剑尖朝向跑道内侧前方交叉守备
+      var restHilt = new THREE.Vector3(sideSign * 0.54, -0.34, HIT_Z + 0.28);
+      var restAim = new THREE.Vector3(sideSign * 0.25, 0.26, HIT_Z - 0.36);
+
+      pivot.position.copy(restHilt);
+      var initDir = new THREE.Vector3().subVectors(restAim, restHilt).normalize();
+      holder.quaternion.setFromUnitVectors(UP_VEC, initDir);
 
       return {
         pivot: pivot,
-        holder: bladeHolder,
-        restX: restX,
+        holder: holder,
+        glowMat: glowMat,
         sideSign: sideSign,
         hex: hex,
-        swingT: 1,
-        fromRotZ: -sideSign * 0.32,
-        toRotZ: -sideSign * 0.32,
-        fromRotX: -0.38,
-        toRotX: -0.38
+        restHilt: restHilt,
+        restAim: restAim,
+        curHilt: restHilt.clone(),
+        curAim: restAim.clone(),
+        targetCenter: new THREE.Vector3(sideSign * 0.24, 0.02, HIT_Z - 0.04),
+        cutVec: new THREE.Vector3(-sideSign * 0.52, -0.85, -0.10).normalize(),
+        swingHilt: restHilt.clone(),
+        swingStartAim: restAim.clone(),
+        swingEndAim: restAim.clone(),
+        swingPhase: 2.0
       };
     },
 
-    /** 触发 3D 光剑挥砍动作 + 3D 立体刀光扇面 */
-    _swing3DSaber: function (isRight, angleRad, hitPos) {
+    /**
+     * 触发真三维向内穿块挥斩：
+     * - 若命中音块 (hitPos 存在)，剑柄前冲贴近，剑身中段精准穿过 hitPos（音块几何中心）沿划动方向一劈为二！
+     * - 若为空挥，默认锁定跑道内侧黄金打击点 (±0.24, 0.02, HIT_Z - 0.04) 向内挥砍，绝不朝跑道外侧空挥！
+     */
+    _swing3DSaber: function (isRight, ux, uy, hitPos) {
       var sb = isRight ? this.saberR : this.saberL;
-      sb.swingT = 0;
-      sb.fromRotZ = angleRad + Math.PI * 0.45;
-      sb.toRotZ = angleRad - Math.PI * 0.45;
-      sb.fromRotX = -0.15;
-      sb.toRotX = -0.75;
 
-      // 在打击平面生成一道炫酷的 3D 扇形激光刀光残影
+      var len = Math.hypot(ux, uy);
+      if (len < 0.1) {
+        // 轻点或无方向时：执行最自然的向内斜劈 (右剑左下斜劈 ↙，左剑右下斜劈 ↘)
+        ux = -sb.sideSign * 0.52;
+        uy = 0.85;
+      } else {
+        ux /= len;
+        uy /= len;
+      }
+
+      if (hitPos) {
+        sb.targetCenter.copy(hitPos);
+      } else {
+        sb.targetCenter.set(sb.sideSign * 0.24, 0.02, HIT_Z - 0.04);
+      }
+
+      // 屏幕坐标 (ux 右+, uy 下+) -> 舞台三维切割向量 (X 右+, Y 上+)
+      sb.cutVec.set(ux, -uy, -0.10).normalize();
+
+      // 剑柄前冲至距音块中心 ~0.58m 处，使 1.05m 长的等离子剑刃中段扎实贯穿整个音块！
+      sb.swingHilt.set(
+        sb.targetCenter.x + sb.sideSign * 0.25,
+        sb.targetCenter.y - 0.24,
+        sb.targetCenter.z + 0.46
+      );
+
+      sb.swingStartAim.copy(sb.targetCenter).addScaledVector(sb.cutVec, -0.60);
+      sb.swingEndAim.copy(sb.targetCenter).addScaledVector(sb.cutVec, 0.64);
+      sb.swingPhase = 0;
+
+      // 在切割中心生成沿挥砍方向对齐的 3D 新月剑气残影
+      var angleRad = Math.atan2(-uy, ux);
       var arcMat = new THREE.MeshBasicMaterial({
         map: isRight ? this.slashTexCyan : this.slashTexPink,
-        transparent: true, opacity: 0.95,
+        transparent: true, opacity: 0.96,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
-      var arcMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05), arcMat);
-      if (hitPos) {
-        arcMesh.position.copy(hitPos);
-        arcMesh.position.z += 0.08;
-      } else {
-        arcMesh.position.set(isRight ? 0.38 : -0.38, 0.0, HIT_Z + 0.05);
-      }
+      var arcMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.98), arcMat);
+      arcMesh.position.copy(sb.targetCenter);
+      arcMesh.position.z += 0.06;
       arcMesh.rotation.z = angleRad;
       this.fxGroup.add(arcMesh);
-      this.slashArcs.push({ mesh: arcMesh, mat: arcMat, life: 0, maxLife: 0.24 });
+      this.slashArcs.push({ mesh: arcMesh, mat: arcMat, life: 0, maxLife: 0.22 });
+    },
+
+    _update3DSaber: function (sb, dt) {
+      if (sb.swingPhase < 1) {
+        // 阶段 1：凌厉穿块挥斩 (~135ms)
+        sb.swingPhase = Math.min(1, sb.swingPhase + dt * 7.4);
+        var ease = 1 - Math.pow(1 - sb.swingPhase, 2.6);
+        var lunge = Math.min(1, sb.swingPhase * 2.8);
+        sb.curHilt.lerpVectors(sb.restHilt, sb.swingHilt, lunge);
+        sb.curAim.lerpVectors(sb.swingStartAim, sb.swingEndAim, ease);
+        sb.glowMat.opacity = 0.88;
+      } else if (sb.swingPhase < 2) {
+        // 阶段 2：顺滑收剑回防 (~240ms)
+        sb.swingPhase = Math.min(2, sb.swingPhase + dt * 4.2);
+        var r = sb.swingPhase - 1;
+        var rEase = r * r * (3 - 2 * r);
+        var idleAimX = sb.restAim.x + Math.sin(this.time * 2.6) * 0.025;
+        var idleAimY = sb.restAim.y + Math.cos(this.time * 3.0) * 0.025 + this.beatPulse * 0.05;
+        sb.curHilt.lerpVectors(sb.swingHilt, sb.restHilt, rEase);
+        sb.curAim.set(
+          sb.swingEndAim.x + (idleAimX - sb.swingEndAim.x) * rEase,
+          sb.swingEndAim.y + (idleAimY - sb.swingEndAim.y) * rEase,
+          sb.swingEndAim.z + (sb.restAim.z - sb.swingEndAim.z) * rEase
+        );
+        sb.glowMat.opacity = 0.88 - 0.33 * rEase;
+      } else {
+        // 阶段 3：音乐律动待机守备
+        sb.curHilt.copy(sb.restHilt);
+        sb.curHilt.y += Math.sin(this.time * 3.0 + sb.sideSign) * 0.014;
+        sb.curAim.set(
+          sb.restAim.x + Math.sin(this.time * 2.6) * 0.025,
+          sb.restAim.y + Math.cos(this.time * 3.0) * 0.025 + this.beatPulse * 0.055,
+          sb.restAim.z
+        );
+        sb.glowMat.opacity = 0.55 + this.beatPulse * 0.14;
+      }
+
+      sb.pivot.position.copy(sb.curHilt);
+      this._tmpBladeDir.subVectors(sb.curAim, sb.curHilt).normalize();
+      sb.holder.quaternion.setFromUnitVectors(UP_VEC, this._tmpBladeDir);
     },
 
     _bindAudioCallbacks: function () {
       var self = this;
       var A = window.SABER_AUDIO;
 
-      A.onBeatCallback = function (bar, beatInBar, isDrop) {
-        self.beatPulse = isDrop ? 1.25 : 0.85;
-        self.isDropSection = !!isDrop;
-      };
-
-      A.onSpawnNoteCallback = function (spec) {
-        self._spawnBlock(spec);
-      };
-
-      A.onSongEndCallback = function () {
-        // 等场上最后一颗音块飞完再弹结算卡
-        setTimeout(function () {
-          if (!self.finished) self._finishRound();
-        }, Math.round(A.getTravelTime() * 1000) + 450);
+      A.onEnded = function () {
+        // 曲目自然播放完毕：进入收尾态 'ending'，绝不触发重开清零！
+        if (self.roundState === 'playing') {
+          self.roundState = 'ending';
+          self.endingTimer = 0;
+          self.endBaseTime = A.getDuration();
+        }
       };
     },
 
@@ -398,14 +480,13 @@
       window.SABER_AR.onActiveChange = function (active) {
         var A = window.SABER_AUDIO;
         if (active) {
-          if (self.finished) return;
-          if (!A.playing) {
+          if (self.roundState === 'idle') {
             self.startNewRound();
-          } else if (A.paused) {
+          } else if (self.roundState === 'playing' && A.playing && A.paused) {
             A.setPaused(false);
           }
         } else {
-          if (A.playing && !A.paused) {
+          if (self.roundState === 'playing' && A.playing && !A.paused) {
             A.setPaused(true);
           }
         }
@@ -433,7 +514,12 @@
         tab.addEventListener('click', function () {
           self.trackKey = tab.getAttribute('data-track');
           trackTabs.forEach(function (b) { b.classList.toggle('active', b === tab); });
-          if (window.SABER_AR.isActive()) self.startNewRound();
+          window.SABER_AUDIO.init();
+          if (window.SABER_AR.isActive()) {
+            self.startNewRound();
+          } else {
+            self.roundState = 'idle';
+          }
         });
       });
 
@@ -442,27 +528,58 @@
         tab.addEventListener('click', function () {
           self.difficulty = tab.getAttribute('data-diff');
           diffTabs.forEach(function (b) { b.classList.toggle('active', b === tab); });
-          if (window.SABER_AR.isActive()) self.startNewRound();
+          window.SABER_AUDIO.init();
+          if (window.SABER_AR.isActive()) {
+            self.startNewRound();
+          } else {
+            self.roundState = 'idle';
+          }
         });
       });
 
       var btnReplay = document.getElementById('btn-replay');
-      if (btnReplay) btnReplay.addEventListener('click', function () { self.startNewRound(); });
+      if (btnReplay) {
+        btnReplay.addEventListener('click', function () {
+          window.SABER_AUDIO.init();
+          self.startNewRound();
+        });
+      }
 
       var btnRestart = document.getElementById('btn-restart');
-      if (btnRestart) btnRestart.addEventListener('click', function () {
-        window.SABER_AUDIO.init();
-        self.startNewRound();
-      });
+      if (btnRestart) {
+        btnRestart.addEventListener('click', function () {
+          window.SABER_AUDIO.init();
+          if (window.SABER_AR.isActive()) {
+            self.startNewRound();
+          } else {
+            self.roundState = 'idle';
+          }
+        });
+      }
     },
 
     startNewRound: function () {
+      var self = this;
+      var A = window.SABER_AUDIO;
+
       for (var i = 0; i < this.blocks.length; i++) this.blockGroup.remove(this.blocks[i].mesh);
       this.blocks = [];
-      for (var j = 0; j < this.halves.length; j++) this.fxGroup.remove(this.halves[j].mesh);
+      for (var j = 0; j < this.halves.length; j++) {
+        this.fxGroup.remove(this.halves[j].mesh);
+        this.halves[j].mat.dispose();
+      }
       this.halves = [];
 
-      this.finished = false;
+      this._roundToken++;
+      var token = this._roundToken;
+
+      this.roundState = 'loading';
+      this.chart = A.generateBeatmap(this.trackKey, this.difficulty);
+      this.nextSpawnIdx = 0;
+      this.lastBeatIdx = -1;
+      this.isDropSection = false;
+      this.endingTimer = 0;
+
       this.score = 0;
       this.combo = 0;
       this.maxCombo = 0;
@@ -470,28 +587,42 @@
       this.totalBlocks = 0;
       this._syncScoreHud();
 
+      var progEl = document.getElementById('song-progress-fill');
+      if (progEl) progEl.style.width = '0%';
+
       var modal = document.getElementById('result-modal');
       if (modal) modal.classList.remove('show');
 
-      window.SABER_AUDIO.startSong(this.trackKey, this.difficulty);
+      A.startSong(this.trackKey, function () {
+        if (token !== self._roundToken) return;
+        self.roundState = 'playing';
+        if (!window.SABER_AR.isActive()) {
+          A.setPaused(true);
+        }
+      });
     },
 
-    /**
-     * 手持手机人体工学输入：
-     * 1) 轻划 >= 12px 立即判定挥砍（无需等抬手，零输入延迟！）
-     * 2) 既支持直接划过方块，也支持在底部拇指舒适区遥控挥动左/右 3D 光剑（不挡镜头、单手不晃！）
-     * 3) 畅爽模式下轻点左/右半屏也能顺畅劈开音块！
-     */
     _bindPointer: function () {
       var self = this;
       var isUi = function (ev) {
-        return !!(ev.target && ev.target.closest && (ev.target.closest('.hud-bottom') || ev.target.closest('.hud-actions') || ev.target.closest('.start-overlay') || ev.target.closest('#tap-gate') || ev.target.closest('#result-modal') || ev.target.closest('#reticle-preview')));
+        return !!(ev.target && ev.target.closest && (
+          ev.target.closest('.hud-bottom') ||
+          ev.target.closest('.hud-actions') ||
+          ev.target.closest('.start-overlay') ||
+          ev.target.closest('#tap-gate') ||
+          ev.target.closest('#result-modal') ||
+          ev.target.closest('#reticle-preview')
+        ));
+      };
+
+      var canSlashNow = function () {
+        return window.SABER_AR.isActive() && (self.roundState === 'playing' || self.roundState === 'ending');
       };
 
       var activeTouch = null;
 
       window.addEventListener('pointerdown', function (ev) {
-        if (isUi(ev) || !window.SABER_AR.isActive() || self.finished) return;
+        if (isUi(ev) || !canSlashNow()) return;
         window.SABER_AUDIO.init();
         if (!self.hasInteracted) {
           self.hasInteracted = true;
@@ -510,7 +641,7 @@
       }, { passive: true });
 
       window.addEventListener('pointermove', function (ev) {
-        if (!activeTouch || isUi(ev) || !window.SABER_AR.isActive() || self.finished) return;
+        if (!activeTouch || isUi(ev) || !canSlashNow()) return;
         var dxStep = ev.clientX - activeTouch.lastX;
         var dyStep = ev.clientY - activeTouch.lastY;
         if (Math.hypot(dxStep, dyStep) < 5) return;
@@ -529,16 +660,18 @@
           var ux = totalDx / totalDist;
           var uy = totalDy / totalDist;
           var isRight = activeTouch.startX >= (window.innerWidth || 1) * 0.5;
-          var angleRad = Math.atan2(-uy, ux);
+
+          // 先检测是否命中场上音块（命中则直接锁定音块三维中心劈斩）
+          var hits = self._evaluateSlash(p0, p1, ux, uy, isRight, false);
+          activeTouch.slashedCount += hits;
 
           if (!activeTouch.whooshed) {
             activeTouch.whooshed = true;
             window.SABER_AUDIO.playWhoosh(isRight);
-            self._swing3DSaber(isRight, angleRad, null);
+            if (hits === 0) {
+              self._swing3DSaber(isRight, ux, uy, null);
+            }
           }
-
-          var hits = self._evaluateSlash(p0, p1, ux, uy, isRight, angleRad, false);
-          activeTouch.slashedCount += hits;
         }
       }, { passive: true });
 
@@ -546,16 +679,20 @@
         if (!activeTouch) return;
         var t = activeTouch;
         activeTouch = null;
-        if (!window.SABER_AR.isActive() || self.finished) return;
+        if (!canSlashNow()) return;
 
-        // 畅爽模式贴心兜底：如果单手握手机只是轻点了一下屏幕 (<12px)，也挥剑劈开该侧当前音块！
+        // 畅爽模式单手轻点兜底：轻触左/右屏即驱动对应光剑向内斜斩当前音块
         if (t.slashedCount === 0 && self.difficulty === 'casual') {
           var x = ev.clientX || t.startX;
           var y = ev.clientY || t.startY;
           var isRight = x >= (window.innerWidth || 1) * 0.5;
+          var tapUx = isRight ? -0.52 : 0.52;
+          var tapUy = 0.85;
           window.SABER_AUDIO.playWhoosh(isRight);
-          self._swing3DSaber(isRight, -Math.PI * 0.5, null);
-          self._evaluateSlash({ x: x, y: y }, { x: x, y: y + 10 }, 0, 1, isRight, -Math.PI * 0.5, true);
+          var hits = self._evaluateSlash({ x: x, y: y }, { x: x + tapUx * 12, y: y + tapUy * 12 }, tapUx, tapUy, isRight, true);
+          if (hits === 0) {
+            self._swing3DSaber(isRight, tapUx, tapUy, null);
+          }
         }
       };
       window.addEventListener('pointerup', end, { passive: true });
@@ -576,25 +713,19 @@
       return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
     },
 
-    /**
-     * 双重命中判定（兼顾「直接切」与「底部拇指遥控挥剑」）：
-     *   A) 屏幕直接命中：刀轨经过音块投影半径内
-     *   B) 拇指分区遥控命中：左半屏挥剑可斩断左轨/中轨音块，右半屏挥剑可斩断右轨/中轨音块（不挡镜头、远距离大屏也能百发百中！）
-     */
-    _evaluateSlash: function (p0, p1, ux, uy, isRightSide, angleRad, isTapFallback) {
+    _evaluateSlash: function (p0, p1, ux, uy, isRightSide, isTapFallback) {
       this.blockGroup.updateMatrixWorld(true);
       var wPos = new THREE.Vector3();
       var hits = 0;
 
-      // 优先切离判定框最近的音块
+      var minZ = this.difficulty === 'casual' ? (HIT_Z - 1.45) : (HIT_Z - 1.08);
+      var maxZ = HIT_Z + 0.65;
+
       var candidates = [];
       for (var i = 0; i < this.blocks.length; i++) {
         var b = this.blocks[i];
-        // 宽裕的纵深打击区间
-        var minZ = this.difficulty === 'casual' ? (HIT_Z - 1.55) : (HIT_Z - 1.15);
-        var maxZ = HIT_Z + 0.68;
         if (b.z < minZ || b.z > maxZ) continue;
-        candidates.push({ idx: i, block: b, zDist: Math.abs(b.z - HIT_Z) });
+        candidates.push({ block: b, zDist: Math.abs(b.z - HIT_Z) });
       }
       candidates.sort(function (a, b) { return a.zDist - b.zDist; });
 
@@ -604,8 +735,10 @@
         blk.mesh.getWorldPosition(wPos);
         var sc = window.SABER_AR.worldToScreen(wPos);
 
-        var directHit = sc.visible && this._distSegPoint(p0.x, p0.y, p1.x, p1.y, sc.x, sc.y) <= 105;
-        var remoteLaneHit = isRightSide ? (blk.lane >= 1) : (blk.lane <= 1);
+        var directHit = sc.visible && this._distSegPoint(p0.x, p0.y, p1.x, p1.y, sc.x, sc.y) <= 108;
+        var remoteLaneHit = isRightSide
+          ? (blk.lane === 2 || (blk.lane === 1 && blk.color === 'cyan'))
+          : (blk.lane === 0 || (blk.lane === 1 && blk.color === 'pink'));
 
         if (!directHit && !remoteLaneHit) continue;
 
@@ -613,20 +746,21 @@
         var dot = ux * req.x + uy * req.y;
         var dirMatched = blk.dir === 'any' || dot > (this.difficulty === 'pro' ? 0.36 : 0.05);
 
-        // 畅爽模式下绝不因角度微偏而断连击：方向对给 PERFECT 115，微偏/轻点也给 GOOD 75！
         var dirOk = this.difficulty === 'casual' ? true : dirMatched;
-        var isPerfect = !isTapFallback && dirMatched && item.zDist < 0.58;
+        var isPerfect = !isTapFallback && dirMatched && item.zDist < 0.56;
 
-        this._swing3DSaber(blk.lane >= 1, angleRad, blk.mesh.position);
-        this._cleaveBlock(blk, sc.visible ? sc.x : p1.x, sc.visible ? sc.y : p1.y, dirOk, isPerfect, angleRad);
+        // 严格使用对应颜色的光剑精准穿过该音块三维中心！
+        var useRightSaber = (blk.color === 'cyan');
+        this._swing3DSaber(useRightSaber, ux, uy, blk.mesh.position);
+        this._cleaveBlock(blk, sc.visible ? sc.x : p1.x, sc.visible ? sc.y : p1.y, dirOk, isPerfect, ux, uy);
         hits++;
-        // 单次拇指轻划最多同时斩破同一拍的音块，避免误把后一拍提前切掉
+
         if (!directHit) break;
       }
       return hits;
     },
 
-    _cleaveBlock: function (b, sx, sy, dirOk, isPerfect, angleRad) {
+    _cleaveBlock: function (b, sx, sy, dirOk, isPerfect, ux, uy) {
       var idx = this.blocks.indexOf(b);
       if (idx !== -1) this.blocks.splice(idx, 1);
       this.blockGroup.remove(b.mesh);
@@ -641,7 +775,6 @@
         var pts = (isPerfect ? 115 : 75) * mul;
         this.score += pts;
         this.hitFrameMat.opacity = 0.98;
-        this.cameraShake = isPerfect ? 0.032 : 0.018;
 
         if (navigator.vibrate) {
           try { navigator.vibrate(isPerfect ? 14 : 8); } catch (e) {}
@@ -649,7 +782,7 @@
 
         window.SABER_AUDIO.playSliceHit(this.combo, isPerfect);
         showJudge(sx, sy, isPerfect ? ('PERFECT +' + pts) : ('GOOD +' + pts), isPerfect ? 'perfect' : 'good');
-        this._spawnCutHalves(b.mesh.position, hex, Math.abs(Math.cos(angleRad)) > 0.7);
+        this._spawnCutHalves(b.mesh.position, hex, ux, uy);
         this._spawnSparks(b.mesh.position, hex, isPerfect ? 20 : 12);
       } else {
         this.combo = 0;
@@ -660,26 +793,29 @@
       this._syncScoreHud();
     },
 
-    _spawnCutHalves: function (pos, hex, isHorizontalCut) {
-      var geo = isHorizontalCut ? this.halfGeoH : this.halfGeoV;
+    /** 沿挥剑切面精确一分为二，切口炽白发光并垂直刀路弹飞 */
+    _spawnCutHalves: function (pos, hex, ux, uy) {
+      var slashAngle = Math.atan2(-uy, ux);
+      var nx = -Math.sin(slashAngle);
+      var ny = Math.cos(slashAngle);
+
       for (var s = -1; s <= 1; s += 2) {
         var mat = new THREE.MeshStandardMaterial({
-          color: hex, emissive: 0xffffff, emissiveIntensity: 0.55,
+          color: hex, emissive: 0xffffff, emissiveIntensity: 0.65,
           roughness: 0.18, metalness: 0.45, transparent: true, opacity: 0.96
         });
-        var m = new THREE.Mesh(geo, mat);
-        m.position.copy(pos);
-        if (isHorizontalCut) m.position.y += s * 0.10;
-        else m.position.x += s * 0.10;
+        var m = new THREE.Mesh(this.halfGeo, mat);
+        m.position.set(pos.x + nx * s * 0.09, pos.y + ny * s * 0.09, pos.z);
+        m.rotation.z = slashAngle;
         this.fxGroup.add(m);
         this.halves.push({
           mesh: m, mat: mat,
-          vx: (isHorizontalCut ? (Math.random() - 0.5) * 0.8 : s * 1.5),
-          vy: (isHorizontalCut ? s * 1.25 : 0.55) + 0.35,
-          vz: 0.7 + Math.random() * 0.5,
-          rx: (Math.random() - 0.5) * 12,
-          ry: (Math.random() - 0.5) * 12,
-          life: 0, maxLife: 0.62
+          vx: nx * s * 1.45 + (Math.random() - 0.5) * 0.25,
+          vy: ny * s * 1.35 + 0.45,
+          vz: 0.55 + Math.random() * 0.45,
+          rx: (Math.random() - 0.5) * 10,
+          ry: (Math.random() - 0.5) * 10,
+          life: 0, maxLife: 0.58
         });
       }
     },
@@ -694,14 +830,14 @@
         var m = new THREE.Mesh(this.sparkGeo, mat);
         m.position.copy(pos);
         var a = Math.random() * Math.PI * 2;
-        var spd = 0.9 + Math.random() * 2.1;
+        var spd = 0.85 + Math.random() * 2.0;
         this.fxGroup.add(m);
         this.sparks.push({
           mesh: m, mat: mat,
           vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd + 0.3,
-          vz: (Math.random() - 0.25) * 1.3,
-          life: 0, maxLife: 0.45 + Math.random() * 0.25
+          vy: Math.sin(a) * spd + 0.28,
+          vz: (Math.random() - 0.25) * 1.2,
+          life: 0, maxLife: 0.44 + Math.random() * 0.22
         });
       }
     },
@@ -719,22 +855,20 @@
       var cube = new THREE.Mesh(this.blockGeo, [sideMat, sideMat, sideMat, sideMat, frontMat, sideMat]);
       holder.add(cube);
 
-      // 空间到达缩圈准星 (Timing Ring)：快到打击面时从 1.9x 收缩贴合到方块边缘！
       var ringMat = new THREE.MeshBasicMaterial({
         color: 0xffffff, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
       var timingRing = new THREE.Mesh(this.timingRingGeo, ringMat);
       timingRing.rotation.z = Math.PI * 0.25;
-      timingRing.position.z = 0.20;
+      timingRing.position.z = 0.19;
       holder.add(timingRing);
 
-      // 柔和霓虹背光晕
       var halo = new THREE.Sprite(new THREE.SpriteMaterial({
         map: this.glowTex, color: hex, transparent: true, opacity: 0.42,
         blending: THREE.AdditiveBlending, depthWrite: false
       }));
-      halo.scale.setScalar(0.85);
+      halo.scale.setScalar(0.82);
       holder.add(halo);
 
       var x = LANE_X[spec.lane];
@@ -753,6 +887,7 @@
         row: spec.row,
         color: spec.color,
         dir: spec.dir,
+        hitTime: spec.hitTime,
         x: x,
         y: y,
         z: SPAWN_Z,
@@ -774,9 +909,12 @@
     },
 
     _finishRound: function () {
-      this.finished = true;
+      if (this.roundState === 'finished') return;
+      this.roundState = 'finished';
+
       var acc = this.totalBlocks > 0 ? Math.round((this.hitCount / this.totalBlocks) * 100) : 100;
       var grade = acc >= 92 ? 'SS' : (acc >= 82 ? 'S' : (acc >= 68 ? 'A' : 'B'));
+
       var gEl = document.getElementById('res-grade');
       if (gEl) gEl.textContent = grade;
       var scEl = document.getElementById('res-score');
@@ -785,96 +923,118 @@
       if (mcEl) mcEl.textContent = String(this.maxCombo);
       var acEl = document.getElementById('res-acc');
       if (acEl) acEl.textContent = acc + '%';
+
+      var progEl = document.getElementById('song-progress-fill');
+      if (progEl) progEl.style.width = '100%';
+
       var modal = document.getElementById('result-modal');
       if (modal) modal.classList.add('show');
-    },
-
-    _update3DSaber: function (sb, dt) {
-      if (sb.swingT < 1) {
-        sb.swingT = Math.min(1, sb.swingT + dt * 6.8);
-        var ease = 1 - Math.pow(1 - sb.swingT, 3);
-        sb.holder.rotation.z = sb.fromRotZ + (sb.toRotZ - sb.fromRotZ) * ease;
-        sb.holder.rotation.x = sb.fromRotX + (sb.toRotX - sb.fromRotX) * ease;
-      } else {
-        var restZ = -sb.sideSign * 0.32 + Math.sin(this.time * 3.2) * 0.05;
-        var restX = -0.38 + Math.cos(this.time * 3.2) * 0.04 - this.beatPulse * 0.08;
-        sb.holder.rotation.z += (restZ - sb.holder.rotation.z) * Math.min(1, dt * 8);
-        sb.holder.rotation.x += (restX - sb.holder.rotation.x) * Math.min(1, dt * 8);
-      }
     },
 
     tick: function (t, dtMs) {
       var dt = Math.min(0.05, (dtMs || 16) / 1000);
       this.time += dt;
-      window.SABER_AR.snapshotCameraRelativePose();
+
+      // 1. 每帧执行 AR 二阶 1-Euro 级联防抖滤波
+      window.SABER_AR.updatePoseFilter(dt);
       this._drawSaberTrail(dt);
 
       var A = window.SABER_AUDIO;
       var active = window.SABER_AR.isActive();
 
-      // 首次进入锚定状态自动开局
-      if (active && !A.playing && !this.finished) {
+      // 仅在真正处于未开局 'idle' 状态时自动启动第一局（完赛后绝不误触发清零！）
+      if (active && this.roundState === 'idle') {
         this.startNewRound();
       }
 
       this._update3DSaber(this.saberL, dt);
       this._update3DSaber(this.saberR, dt);
 
-      if (!active || A.paused || this.finished) return;
+      // 持续更新场上残留刀光、碎块与火花动画
+      this._updateEffects(dt);
 
-      // 打击震屏反馈回弹
-      this.cameraShake *= Math.exp(-dt * 18);
-      this.worldContainer.position.set(
-        (Math.random() - 0.5) * this.cameraShake,
-        (Math.random() - 0.5) * this.cameraShake,
-        0
-      );
+      if (!active || this.roundState === 'idle' || this.roundState === 'loading' || this.roundState === 'finished') {
+        return;
+      }
+      if (this.roundState === 'playing' && A.paused) {
+        return;
+      }
 
+      // 2. 读取精确硬件音频时钟（收尾阶段平滑延续虚拟时钟）
+      var songTime;
+      if (this.roundState === 'ending') {
+        this.endingTimer += dt;
+        songTime = this.endBaseTime + this.endingTimer;
+      } else {
+        songTime = A.getSongTime();
+      }
+
+      var dur = Math.max(1, A.getDuration());
       var progEl = document.getElementById('song-progress-fill');
-      if (progEl) progEl.style.width = (A.getProgress() * 100).toFixed(1) + '%';
+      if (progEl) progEl.style.width = Math.min(100, (songTime / dur) * 100).toFixed(1) + '%';
 
-      // 1. 跑道横格流动与光门/激光束律动
-      var travelTime = A.getTravelTime();
-      var speed = (HIT_Z - SPAWN_Z) / travelTime;
-      var railLen = HIT_Z - SPAWN_Z + 0.5;
+      // 3. 根据 BPM 计算精确节拍脉冲与高潮段落激光秀
+      var tr = A.getTrack();
+      var beatSec = 60 / tr.bpm;
+      var beatIdx = Math.floor(songTime / beatSec);
+      if (beatIdx > this.lastBeatIdx) {
+        this.lastBeatIdx = beatIdx;
+        var bar = Math.floor(beatIdx / 4);
+        this.isDropSection = (bar >= tr.dropStartBar && bar < tr.dropEndBar);
+        this.beatPulse = this.isDropSection ? 1.2 : 0.82;
+      }
+
+      var travelTime = this.getTravelTime();
+      var spanZ = HIT_Z - SPAWN_Z;
+      var speed = spanZ / travelTime;
+      var railLen = spanZ + 0.45;
 
       for (var g = 0; g < this.gridBars.length; g++) {
-        var bar = this.gridBars[g];
-        bar.position.z += speed * dt;
-        if (bar.position.z > HIT_Z + 0.3) bar.position.z -= railLen;
+        var barMesh = this.gridBars[g];
+        barMesh.position.z += speed * dt;
+        if (barMesh.position.z > HIT_Z + 0.25) barMesh.position.z -= railLen;
       }
 
       this.beatPulse *= Math.exp(-dt * 8.5);
       this.hitFrameMat.opacity += (0.48 - this.hitFrameMat.opacity) * Math.min(1, dt * 8);
       for (var a = 0; a < this.arches.length; a++) {
-        this.arches[a].mat.opacity = this.arches[a].baseOp + this.beatPulse * 0.42;
+        this.arches[a].mat.opacity = this.arches[a].baseOp + this.beatPulse * 0.40;
       }
 
-      // 高连击 Fever 或 Drop 段落点亮演唱会扫射激光
       var feverOn = this.combo >= 8 || this.isDropSection;
       for (var l = 0; l < this.lasers.length; l++) {
         var ls = this.lasers[l];
         var targetOp = feverOn ? (0.18 + this.beatPulse * 0.22) : 0;
         ls.mat.opacity += (targetOp - ls.mat.opacity) * Math.min(1, dt * 5);
-        ls.mesh.rotation.z = ls.side * (-0.32 + Math.sin(this.time * 2.6 + ls.phase) * 0.26);
+        ls.mesh.rotation.z = ls.side * (-0.30 + Math.sin(this.time * 2.6 + ls.phase) * 0.24);
       }
 
-      // 2. 推进音块与空间缩圈准星
+      // 4. 按音频硬件时钟提前 travelTime 精确刷出谱面音块
+      while (this.nextSpawnIdx < this.chart.length) {
+        var note = this.chart[this.nextSpawnIdx];
+        if (note.hitTime - songTime <= travelTime) {
+          this._spawnBlock(note);
+          this.nextSpawnIdx++;
+        } else {
+          break;
+        }
+      }
+
+      // 5. 由 (hitTime - songTime) 直接锁定每颗音块空间 Z 位置（零累积误差）
       for (var i = this.blocks.length - 1; i >= 0; i--) {
         var b = this.blocks[i];
         b.age += dt;
-        b.z += speed * dt;
+        b.z = HIT_Z - ((b.hitTime - songTime) / travelTime) * spanZ;
         b.mesh.position.z = b.z;
 
-        var flipK = Math.min(1, b.age / 0.35);
-        b.cube.rotation.z = (1 - Math.pow(flipK, 2)) * (Math.PI * 0.5);
+        var flipK = Math.min(1, b.age / 0.34);
+        b.cube.rotation.z = (1 - flipK * flipK) * (Math.PI * 0.5);
 
-        // 接近打击面 1.6m 内显示缩圈准星，正好在 HIT_Z 缩到 1.0x
         var distToHit = HIT_Z - b.z;
-        if (distToHit < 1.6 && distToHit > -0.35) {
-          var ringScale = Math.max(0.96, 1.0 + (distToHit / 1.6) * 0.95);
+        if (distToHit < 1.5 && distToHit > -0.35) {
+          var ringScale = Math.max(0.96, 1.0 + (distToHit / 1.5) * 0.92);
           b.timingRing.scale.setScalar(ringScale);
-          b.ringMat.opacity = Math.max(0, 1 - Math.abs(distToHit) / 1.4) * 0.85;
+          b.ringMat.opacity = Math.max(0, 1 - Math.abs(distToHit) / 1.35) * 0.85;
         } else {
           b.ringMat.opacity = 0;
         }
@@ -887,7 +1047,15 @@
         }
       }
 
-      // 3. 更新 3D 刀光扇面、裂开半块与火花
+      // 6. 收尾态检查：场上音块全部清空后正式弹出结算卡（分数完整保留）
+      if (this.roundState === 'ending') {
+        if ((this.blocks.length === 0 && this.endingTimer >= 0.45) || this.endingTimer >= 2.2) {
+          this._finishRound();
+        }
+      }
+    },
+
+    _updateEffects: function (dt) {
       for (var sa = this.slashArcs.length - 1; sa >= 0; sa--) {
         var arc = this.slashArcs[sa];
         arc.life += dt;
@@ -898,8 +1066,8 @@
           continue;
         }
         var ap = arc.life / arc.maxLife;
-        arc.mesh.scale.setScalar(0.85 + ap * 0.45);
-        arc.mat.opacity = (1 - ap) * 0.92;
+        arc.mesh.scale.setScalar(0.84 + ap * 0.46);
+        arc.mat.opacity = (1 - ap) * 0.94;
       }
 
       for (var h = this.halves.length - 1; h >= 0; h--) {
@@ -912,13 +1080,13 @@
           continue;
         }
         var hp = hf.life / hf.maxLife;
-        hf.vy -= 4.4 * dt;
+        hf.vy -= 4.2 * dt;
         hf.mesh.position.x += hf.vx * dt;
         hf.mesh.position.y += hf.vy * dt;
         hf.mesh.position.z += hf.vz * dt;
         hf.mesh.rotation.x += hf.rx * dt;
         hf.mesh.rotation.y += hf.ry * dt;
-        hf.mat.emissiveIntensity = Math.max(0.2, 0.8 - hp);
+        hf.mat.emissiveIntensity = Math.max(0.18, 0.78 - hp);
         hf.mat.opacity = 1 - hp;
       }
 
