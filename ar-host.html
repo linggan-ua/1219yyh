@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>生命之树 · 舞台扫码与全场启奏控台</title>
+<script src="js/tree-net.js?v=13"></script>
+<style>
+:root {
+  --cyan: #3bf0ff;
+  --gold: #ffd479;
+  --fg: rgba(248, 250, 255, .95);
+  --dim: rgba(226, 236, 255, .62);
+  --line: rgba(255, 255, 255, .15);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(36, 56, 118, .42), rgba(4, 6, 16, .98) 68%);
+  color: var(--fg);
+  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 36px 28px;
+}
+.top-bar {
+  width: 100%; max-width: 1120px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.kicker { font-size: 12px; letter-spacing: .28em; color: var(--dim); }
+.title {
+  font-size: 26px; font-weight: 900; letter-spacing: .16em; margin-top: 2px;
+  background: linear-gradient(90deg, #fff, #4ef7c8, var(--gold));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.status-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 999px;
+  background: rgba(10, 15, 32, .7); border: 1px solid var(--line);
+  font-size: 13px; font-weight: 700;
+}
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #ff9f43; box-shadow: 0 0 10px #ff9f43; }
+.dot.online { background: #2ee59d; box-shadow: 0 0 10px #2ee59d; }
+
+.center-card {
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+  text-align: center;
+}
+.qr-frame {
+  padding: 20px; border-radius: 28px; background: #fff;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .6), 0 0 50px rgba(59, 240, 255, .28);
+}
+.qr-frame img { width: min(44vh, 320px); height: min(44vh, 320px); display: block; border-radius: 8px; }
+.center-card h1 {
+  margin: 0; font-size: clamp(24px, 3.2vw, 38px); font-weight: 900; letter-spacing: .16em;
+}
+.center-card p {
+  margin: 0; max-width: 560px; font-size: 15px; color: var(--dim); letter-spacing: .06em;
+}
+
+.conductor-bar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+}
+.cta-play {
+  padding: 15px 36px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .85);
+  background: linear-gradient(120deg, #4ef7c8, var(--cyan) 50%, var(--gold));
+  color: #050814; font: 900 16px/1 inherit; letter-spacing: .16em; cursor: pointer;
+  box-shadow: 0 12px 36px rgba(59, 240, 255, .36);
+}
+.cta-play:active { transform: scale(.97); }
+.ghost {
+  padding: 13px 22px; border-radius: 999px; cursor: pointer;
+  background: rgba(10, 15, 32, .7); border: 1px solid var(--line);
+  color: var(--fg); font: 700 13px/1 inherit; letter-spacing: .08em;
+}
+.ghost.on { background: var(--cyan); color: #050814; border-color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <div class="kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2</div>
+    <div class="title">共谱生命乐章 · 全场 AR 手机合奏</div>
+  </div>
+  <div class="status-pill">
+    <span class="dot" id="net-dot"></span>
+    <span id="net-text">连接通道…</span>
+  </div>
+</div>
+
+<div class="center-card">
+  <div class="qr-frame"><img id="qr-img" alt="扫码开启 AR 生命之树"></div>
+  <h1>请扫码开启 AR 生命之树</h1>
+  <p>调大手机音量 · 向眼前的生命之树播撒阳光与雨水 · 等待全场手机同步奏响今晚的生命之歌</p>
+</div>
+
+<div class="conductor-bar">
+  <button type="button" class="cta-play" id="btn-play-all">全场手机同步合曲演奏 (Space)</button>
+  <button type="button" class="ghost" id="btn-sim">模拟全场播撒</button>
+  <button type="button" class="ghost" id="btn-reset">重置 · 新一轮</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var room = params.get('room') || '1219';
+  var arUrl = new URL('ar-tree.html?room=' + encodeURIComponent(room), location.href).href;
+  document.getElementById('qr-img').src =
+    'https://api.qrserver.com/v1/create-qr-code/?size=420x420&margin=6&data=' + encodeURIComponent(arUrl);
+
+  var netDot = document.getElementById('net-dot');
+  var netText = document.getElementById('net-text');
+  var net = window.TREE_NET.createClient({
+    room: room,
+    role: 'host',
+    onStatus: function (st) {
+      netDot.classList.toggle('online', st === 'online');
+      netText.textContent = st === 'online' ? '全场同步通道已就绪' : '连接中…';
+    }
+  });
+  net.connect();
+
+  function triggerAllPhonesPlay() {
+    var seed = Math.floor(Date.now() % 1000000);
+    net.publish('cmd', { action: 'symphony', seed: seed });
+    var btn = document.getElementById('btn-play-all');
+    btn.textContent = '已向全场手机发出启奏指令！';
+    setTimeout(function () { btn.textContent = '全场手机同步合曲演奏 (Space)'; }, 2600);
+  }
+
+  document.getElementById('btn-play-all').addEventListener('click', triggerAllPhonesPlay);
+  window.addEventListener('keydown', function (ev) {
+    if (ev.code === 'Space' && !ev.repeat) {
+      ev.preventDefault();
+      triggerAllPhonesPlay();
+    }
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    net.publish('cmd', { action: 'reset' });
+  });
+
+  var simTimer = null;
+  var PALETTE = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
+  var btnSim = document.getElementById('btn-sim');
+  btnSim.addEventListener('click', function () {
+    if (simTimer) {
+      clearInterval(simTimer); simTimer = null;
+      btnSim.classList.remove('on'); btnSim.textContent = '模拟全场播撒';
+    } else {
+      btnSim.classList.add('on'); btnSim.textContent = '停止模拟';
+      simTimer = setInterval(function () {
+        var idx = Math.floor(Math.random() * 24) + 1;
+        net.publish('shoot', {
+          kind: Math.random() < 0.25 ? 'chord' : 'note',
+          visual: Math.random() < 0.48 ? 'sun' : 'droplet',
+          uid: 'sim_' + idx,
+          tag: '#' + String(idx).padStart(2, '0'),
+          color: PALETTE[idx % PALETTE.length],
+          lane: Math.floor(Math.random() * 5),
+          chordId: Math.floor(Math.random() * 4),
+          slotIdx: Math.floor(Math.random() * 16)
+        });
+      }, 480);
+    }
+  });
+})();
+</script>
+</body>
+</html>

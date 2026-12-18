@@ -15,10 +15,22 @@
     return 440 * Math.pow(2, (midi - 69) / 12);
   }
 
-  function shuffleCopy(arr) {
+  /** 确定性伪随机数生成器（Mulberry32）：保证全场几百台手机拿到同一个 seed 后编译出 100% 完全一致的乐谱！ */
+  function createRng(seed) {
+    var a = (seed >>> 0) || 12192026;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffleCopy(arr, rng) {
+    var rand = rng || Math.random;
     var out = arr.slice();
     for (var i = out.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
+      var j = Math.floor(rand() * (i + 1));
       var tmp = out[i]; out[i] = out[j]; out[j] = tmp;
     }
     return out;
@@ -165,6 +177,7 @@
     var symphBar = 0;
     var symphSub = 0;
     var TOTAL_BARS = 32;
+    var phoneEnsembleMode = !!callbacks.phoneEnsemble; // 手机群奏模式：柔化易错拍的瞬态军鼓，百台手机同放宏大不杂乱！
 
     function init() {
       var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -415,11 +428,14 @@
     }
 
     /**
-     * 核心作曲引擎（100% 保证每次全曲都极度悦耳好听，同时融合观众投喂特色与随机惊喜）：
-     * - 根据观众投喂的种子特征 + 随机抽取，从黄金电影和声进行与歌唱性乐句主题库中有机构建 6 个段落，
-     *   并融入观众种下的音高微调色彩，既独一无二又绝不出现生硬怪音或平淡拼凑！
+     * 核心作曲引擎（支持传入全局同步 seed，确保全场所有手机同时编译出 100% 一致的动听乐谱！）
      */
-    function compileCrowdSymphony() {
+    function compileCrowdSymphony(syncSeed) {
+      var seedVal = (typeof syncSeed === 'number' && isFinite(syncSeed))
+        ? Math.floor(syncSeed)
+        : (crowdNotes.length * 7 + crowdChords.length * 13 + Math.floor(Math.random() * 10000));
+      var rng = createRng(seedVal);
+
       var baseNotes = crowdNotes.length > 0
         ? crowdNotes.slice()
         : [
@@ -429,8 +445,7 @@
             { midi: 83, name: 'B5', slot16: 12, tag: '星树', color: '#ff4fa3' }
           ];
 
-      // 根据观众投喂特征 + 随机种子挑选不同段落的黄金和声与乐句主题（绝不重复、每场不同、100% 好听！）
-      var seedHash = (crowdNotes.length * 7 + crowdChords.length * 13 + Math.floor(Math.random() * 100));
+      var seedHash = Math.floor(rng() * 1000);
       var progVerse = GOLDEN_PROGRESSIONS[seedHash % GOLDEN_PROGRESSIONS.length];
       var progChorus = GOLDEN_PROGRESSIONS[(seedHash + 1) % GOLDEN_PROGRESSIONS.length];
       var progBridge = GOLDEN_PROGRESSIONS[(seedHash + 2) % GOLDEN_PROGRESSIONS.length];
@@ -449,7 +464,6 @@
               : (b < 20 ? 'Bridge'
                 : (b < 28 ? 'C' : 'Outro'))));
 
-        // 终极高潮 C + 尾声 Outro 华丽升全音转入辉煌的 E 大调 (+2 半音)！
         var transpose = (b >= 20) ? 2 : 0;
         var b4 = b % 4;
 
@@ -460,13 +474,11 @@
         var chordObj = CHORD_LIBRARY[chId % CHORD_LIBRARY.length];
         if (b === 7 || b === 15 || b === 19) chordObj = CHORD_ASUS4;
 
-        // 选取当前段落的高定动听乐句，并结合观众星果位置逐颗点亮大屏！
         var phrase;
         if (sec === 'A') phrase = verseThemeA[b4];
         else if (sec === 'A2') phrase = verseThemeA2[b4];
         else if (sec === 'B') phrase = chorusThemeB[b4];
         else if (sec === 'Bridge') {
-          // 间奏：用高八度空灵抒情变形乐句换气
           phrase = [[0, verseThemeA[b4][0][1] + 5, 4.2], [4, verseThemeA2[b4][0][1] + 4, 3.8]];
         } else if (sec === 'C') {
           phrase = (b < 24) ? chorusThemeC[b4] : chorusThemeB[b4];
@@ -483,8 +495,7 @@
           var dur = pt[2];
           var crowdSrc = baseNotes[(b * 3 + pi) % baseNotes.length];
 
-          // 在非尾音的中间音上，按 30% 柔和融合观众投喂音高（限定在 ±1~2 级进内，既保留个性又 100% 保证优美顺耳！）
-          if (pi > 0 && pi < phrase.length - 1 && Math.random() < 0.30) {
+          if (pi > 0 && pi < phrase.length - 1 && rng() < 0.30) {
             var cIdx = nearestScaleIdx(crowdSrc.midi);
             if (Math.abs(cIdx - sIdx) <= 2) sIdx = cIdx;
           }
@@ -587,23 +598,23 @@
         playWarmBass(chordObj.bass + tr + 12, t, stepDur * 3.8, isClimax ? 0.26 : 0.20);
       }
 
-      // 2. 交响打击乐律动（制造与前奏极强的昂扬爆发对比，又清澈不吵！）
+      // 2. 交响打击乐律动（手机群奏模式自动柔化军鼓瞬态，百台手机同时外放宏大不杂乱！）
+      var snareScale = phoneEnsembleMode ? 0.35 : 1.0;
       if (isClimax) {
         if (sub8 === 0 || sub8 === 3 || sub8 === 4 || (barIdx % 2 === 1 && sub8 === 6)) {
-          playEpicKick(chordObj.bass + tr, t, sub8 === 0 ? 0.38 : 0.28);
+          playEpicKick(chordObj.bass + tr, t, sub8 === 0 ? 0.36 : 0.26);
         }
-        if (sub8 === 2 || sub8 === 6) playWarmSnare(t, 0.22);
-        if (barIdx === 27 && sub8 >= 5) playWarmSnare(t, 0.16 + (sub8 - 4) * 0.04);
+        if (sub8 === 2 || sub8 === 6) playWarmSnare(t, 0.22 * snareScale);
+        if (barIdx === 27 && sub8 >= 5) playWarmSnare(t, (0.16 + (sub8 - 4) * 0.04) * snareScale);
       } else if (isChorus) {
-        if (sub8 === 0 || sub8 === 4) playEpicKick(chordObj.bass + tr, t, 0.28);
-        if (sub8 === 2 || sub8 === 6) playWarmSnare(t, 0.16);
+        if (sub8 === 0 || sub8 === 4) playEpicKick(chordObj.bass + tr, t, 0.26);
+        if (sub8 === 2 || sub8 === 6) playWarmSnare(t, 0.16 * snareScale);
       } else if (sec === 'A2' && barIdx >= 6) {
-        if (sub8 === 0 || sub8 === 4) playEpicKick(chordObj.bass + tr, t, 0.16);
-        if (barIdx === 7 && sub8 >= 4) playWarmSnare(t, 0.08 + (sub8 - 3) * 0.03);
+        if (sub8 === 0 || sub8 === 4) playEpicKick(chordObj.bass + tr, t, 0.15);
+        if (barIdx === 7 && sub8 >= 4) playWarmSnare(t, (0.08 + (sub8 - 3) * 0.03) * snareScale);
       } else if (barIdx === 19 && sub8 >= 4) {
-        // 转调前 4 拍滚鼓起跳！
         playEpicKick(chordObj.bass, t, 0.15 + (sub8 - 3) * 0.04);
-        playWarmSnare(t, 0.10 + (sub8 - 3) * 0.035);
+        playWarmSnare(t, (0.10 + (sub8 - 3) * 0.035) * snareScale);
       }
 
       // 3. 抓耳主旋律演奏（完整乐句 + 高潮双八度钟琴三层齐鸣！）
@@ -709,7 +720,7 @@
         return { notes: crowdNotes.length, chords: crowdChords.length };
       },
 
-      plantNote: function (slot16, laneIdx, tag, color) {
+      plantNote: function (slot16, laneIdx, tag, color, silent) {
         var idx = ((slot16 % 16) + 16) % 16;
         var midi = PENTA_MIDIS[(laneIdx || 0) % PENTA_MIDIS.length];
         var name = PENTA_NAMES[(laneIdx || 0) % PENTA_NAMES.length];
@@ -719,11 +730,11 @@
         crowdNotes.push(entry);
         if (crowdNotes.length > 96) crowdNotes.shift();
 
-        if (ctx && !muted) playGrandPiano(midi, ctx.currentTime, 0.9, 0.11, false);
+        if (!silent && ctx && !muted) playGrandPiano(midi, ctx.currentTime, 0.9, 0.16, false);
         return { slot16: idx, midi: midi, name: name };
       },
 
-      plantChord: function (bar4, chordId, tag) {
+      plantChord: function (bar4, chordId, tag, silent) {
         var idx = ((bar4 % 4) + 4) % 4;
         var cId = ((chordId % CHORD_LIBRARY.length) + CHORD_LIBRARY.length) % CHORD_LIBRARY.length;
         displayChord4[idx] = cId;
@@ -731,17 +742,17 @@
         crowdChords.push({ chordId: cId, tag: tag || '观众', color: chordObj.color });
         if (crowdChords.length > 32) crowdChords.shift();
 
-        if (ctx && !muted) {
+        if (!silent && ctx && !muted) {
           for (var i = 0; i < chordObj.notes.length; i++) {
-            playGrandPiano(chordObj.notes[i], ctx.currentTime + i * 0.042, 1.0, 0.085, false);
+            playGrandPiano(chordObj.notes[i], ctx.currentTime + i * 0.042, 1.0, 0.11, false);
           }
         }
         return chordObj;
       },
 
-      startSymphony: function () {
+      startSymphony: function (syncSeed) {
         init();
-        compileCrowdSymphony();
+        compileCrowdSymphony(syncSeed);
         mode = 'symphony';
         symphBar = 0;
         symphSub = 0;
