@@ -110,6 +110,11 @@
   var petals = [];
   var stars = [];
   var branches = [];
+  var canopyClouds = [];
+  var foliageLeaves = [];
+  var willowStrands = [];
+  var fireflies = [];
+  var treeRoots = [];
 
   // 16 个挂在树冠上的发光音符枝位（从左到右排列成优美弧冠）
   var slotNodes = [];
@@ -203,42 +208,157 @@
 
   function buildTreeGeometry() {
     branches = [];
-    var baseX = W * 0.5;
-    var baseY = H * 0.86;
-    var trunkLen = Math.min(W, H) * 0.20;
+    canopyClouds = [];
+    foliageLeaves = [];
+    willowStrands = [];
+    fireflies = [];
+    treeRoots = [];
 
+    var baseX = W * 0.5;
+    var baseY = H * 0.855;
+    var unit = Math.min(W, H);
+    var trunkLen = unit * 0.205;
+
+    // 1. 盘绕伸展的发光根系（扎根在星池之上）
+    for (var r = 0; r < 7; r++) {
+      var side = (r - 3) / 3; // -1..1
+      var rx2 = baseX + side * unit * (0.14 + Math.abs(side) * 0.08);
+      var ry2 = baseY + 12 + Math.abs(side) * 14;
+      treeRoots.push({
+        x1: baseX + side * 10,
+        y1: baseY - 26,
+        cx: baseX + side * unit * 0.07,
+        cy: baseY + 4,
+        x2: rx2,
+        y2: ry2,
+        w: 6.5 - Math.abs(side) * 3.5
+      });
+    }
+
+    // 2. 有机贝塞尔曲线枝干（递归分形，自带自然弧度与渐细宽度）
+    var tipPoints = [];
     function grow(x, y, len, angle, depth, maxDepth, seed) {
+      var bend = (Math.sin(seed * 1.7) * 0.22) * len;
+      var nx = -Math.sin(angle);
+      var ny = Math.cos(angle);
       var x2 = x + Math.cos(angle) * len;
       var y2 = y + Math.sin(angle) * len;
-      branches.push({ x1: x, y1: y, x2: x2, y2: y2, depth: depth, maxDepth: maxDepth, glow: 0 });
+      var cx = (x + x2) * 0.5 + nx * bend;
+      var cy = (y + y2) * 0.5 + ny * bend;
+
+      branches.push({
+        x1: x, y1: y, cx: cx, cy: cy, x2: x2, y2: y2,
+        depth: depth, maxDepth: maxDepth,
+        w: Math.max(1.2, Math.pow(maxDepth - depth + 1, 1.55) * 1.15),
+        glow: 0
+      });
+
+      if (depth >= maxDepth - 2) {
+        tipPoints.push({ x: x2, y: y2, depth: depth });
+      }
       if (depth >= maxDepth) return;
-      var spread = 0.35 + (depth * 0.042);
-      grow(x2, y2, len * 0.73, angle - spread + Math.sin(seed) * 0.05, depth + 1, maxDepth, seed * 2 + 1);
-      grow(x2, y2, len * 0.73, angle + spread + Math.cos(seed) * 0.05, depth + 1, maxDepth, seed * 2 + 2);
-      if (depth === 1 || depth === 3) {
-        grow(x2, y2, len * 0.75, angle + Math.sin(seed * 3) * 0.12, depth + 1, maxDepth, seed * 3 + 5);
+
+      var spread = 0.34 + depth * 0.055;
+      var shrink = 0.72 + (depth === 0 ? 0.04 : 0);
+      grow(x2, y2, len * shrink, angle - spread + Math.sin(seed) * 0.07, depth + 1, maxDepth, seed * 2.1 + 1.3);
+      grow(x2, y2, len * shrink, angle + spread + Math.cos(seed) * 0.07, depth + 1, maxDepth, seed * 2.3 + 2.7);
+      if (depth <= 2) {
+        grow(x2, y2, len * 0.76, angle + Math.sin(seed * 3.1) * 0.16, depth + 1, maxDepth, seed * 3.1 + 5.1);
       }
     }
-    grow(baseX, baseY, trunkLen, -Math.PI / 2, 0, 5, 1);
+    grow(baseX, baseY, trunkLen, -Math.PI / 2, 0, 5, 1.2);
 
-    // 布局 16 个树冠音符枝位（优雅的拱形双层星冠，从左到右对应第 1..16 拍）
-    var crownW = Math.min(W * 0.70, 860);
-    var crownCenterY = H * 0.43;
-    var crownArchH = Math.min(H * 0.19, 150);
-    for (var i = 0; i < 16; i++) {
-      var u = i / 15; // 0..1
-      var arch = Math.sin(u * Math.PI);
-      var wave = (i % 2 === 0 ? -1 : 1) * 26;
-      slotNodes[i].x = W * 0.5 + (u - 0.5) * crownW;
-      slotNodes[i].y = crownCenterY - arch * crownArchH + wave + (1 - arch) * 34;
+    // 3. 丰盈多层星云树冠云团（彻底消除光秃感）
+    var crownCx = W * 0.5;
+    var crownCy = H * 0.42;
+    var crownRx = Math.min(W * 0.34, 420);
+    var crownRy = Math.min(H * 0.22, 185);
+    var cloudPalette = [
+      [59, 240, 255],
+      [130, 120, 255],
+      [255, 95, 180],
+      [82, 225, 255],
+      [167, 139, 250]
+    ];
+    for (var cl = 0; cl < 26; cl++) {
+      var ang = (cl / 26) * Math.PI * 2 + (cl % 3) * 0.2;
+      var radK = cl < 8 ? 0.32 : (cl < 18 ? 0.68 : 0.92);
+      var px = crownCx + Math.cos(ang) * crownRx * radK;
+      var py = crownCy + Math.sin(ang) * crownRy * radK * 0.85 - 12;
+      canopyClouds.push({
+        x: px, y: py,
+        r: unit * (0.08 + (cl % 5) * 0.018),
+        rgb: cloudPalette[cl % cloudPalette.length],
+        ph: cl * 0.7
+      });
     }
 
-    // 布局 4 个根部和弦星核（树干左右对称弧线）
-    var chordW = Math.min(W * 0.38, 420);
+    // 4. 320 片柔光呼吸星叶（环绕枝梢自然成簇，随微风轻轻摇曳）
+    var leafColors = ['#3bf0ff', '#7ce8ff', '#a78bfa', '#ff79c6', '#67f5d4', '#ffe099'];
+    for (var lf = 0; lf < 320; lf++) {
+      var tp = tipPoints[lf % tipPoints.length] || { x: crownCx, y: crownCy };
+      var lAng = (lf * 2.39996) % (Math.PI * 2); // 黄金角均匀自然分布
+      var lDist = 8 + Math.sqrt((lf % 19) / 19) * unit * 0.085;
+      foliageLeaves.push({
+        bx: tp.x + Math.cos(lAng) * lDist,
+        by: tp.y + Math.sin(lAng) * lDist * 0.82,
+        rx: 3.5 + (lf % 6) * 1.45,
+        ry: 1.8 + (lf % 4) * 0.75,
+        rot: lAng + 0.6,
+        color: leafColors[lf % leafColors.length],
+        alpha: 0.26 + (lf % 7) * 0.085,
+        swaySpd: 0.9 + (lf % 5) * 0.32,
+        swayAmp: 2.5 + (lf % 4) * 1.4,
+        ph: lf * 0.43
+      });
+    }
+
+    // 5. 26 条垂落「灵魂之树时光发光柳丝」
+    for (var ws = 0; ws < 26; ws++) {
+      var u = ws / 25;
+      var arch = Math.sin(u * Math.PI);
+      var wx = crownCx + (u - 0.5) * crownRx * 1.85;
+      var wy = crownCy - arch * crownRy * 0.52 + 28 + (ws % 3) * 16;
+      willowStrands.push({
+        x: wx,
+        y: wy,
+        len: unit * (0.11 + arch * 0.14 + (ws % 4) * 0.025),
+        color: ws % 3 === 0 ? '#ffd479' : (ws % 2 === 0 ? '#3bf0ff' : '#c084fc'),
+        ph: ws * 0.65,
+        spd: 1.0 + (ws % 5) * 0.22
+      });
+    }
+
+    // 6. 45 颗环绕树冠缓缓上升的星尘萤火虫
+    for (var ff = 0; ff < 45; ff++) {
+      fireflies.push({
+        x: crownCx + (Math.random() - 0.5) * crownRx * 2.2,
+        y: H * 0.20 + Math.random() * H * 0.64,
+        r: 1.2 + Math.random() * 2.1,
+        vy: -8 - Math.random() * 14,
+        ph: Math.random() * Math.PI * 2,
+        color: ff % 3 === 0 ? '#ffd479' : '#7ef9ff'
+      });
+    }
+
+    // 7. 布局 16 个树冠音符枝位（优雅的拱形双层星冠，从左到右对应第 1..16 拍）
+    var crownW = Math.min(W * 0.66, 820);
+    var crownCenterY = H * 0.42;
+    var crownArchH = Math.min(H * 0.18, 145);
+    for (var i = 0; i < 16; i++) {
+      var su = i / 15;
+      var sArch = Math.sin(su * Math.PI);
+      var wave = (i % 2 === 0 ? -1 : 1) * 24;
+      slotNodes[i].x = W * 0.5 + (su - 0.5) * crownW;
+      slotNodes[i].y = crownCenterY - sArch * crownArchH + wave + (1 - sArch) * 32;
+    }
+
+    // 8. 布局 4 个根部和弦星核（树干左右对称星池弧线）
+    var chordW = Math.min(W * 0.36, 400);
     for (var c = 0; c < 4; c++) {
       var cu = c / 3;
       chordNodes[c].x = W * 0.5 + (cu - 0.5) * chordW;
-      chordNodes[c].y = H * 0.72 + Math.abs(cu - 0.5) * 28;
+      chordNodes[c].y = H * 0.74 + Math.abs(cu - 0.5) * 24;
     }
   }
 
@@ -573,21 +693,148 @@
       ctx.fillRect(curNode.x - 24, H * 0.14, 48, H * 0.72);
     }
 
-    // 3. 生命之树分形晶枝
+    // 3. 树底星池水光波纹
+    var poolGrad = ctx.createRadialGradient(W * 0.5, H * 0.865, 12, W * 0.5, H * 0.865, Math.min(W, H) * 0.34);
+    poolGrad.addColorStop(0, isBloom ? 'rgba(255, 212, 121, 0.34)' : 'rgba(59, 240, 255, 0.24)');
+    poolGrad.addColorStop(0.55, 'rgba(92, 70, 200, 0.10)');
+    poolGrad.addColorStop(1, 'rgba(4, 6, 16, 0)');
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.865);
+    ctx.scale(1.6, 0.28);
+    ctx.fillStyle = poolGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.min(W, H) * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 4. 丰盈星云树冠底层柔光云团（衬托繁茂花叶，绝不光秃）
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var cl = 0; cl < canopyClouds.length; cl++) {
+      var cc = canopyClouds[cl];
+      var breathe = 1 + 0.06 * Math.sin(tSec * 1.4 + cc.ph);
+      var rad = cc.r * breathe * (0.9 + fillRatio * 0.22);
+      var cg = ctx.createRadialGradient(cc.x, cc.y, 2, cc.x, cc.y, rad);
+      var op = 0.055 + fillRatio * 0.045 + (isBloom ? 0.045 : 0);
+      if (isBloom) {
+        cg.addColorStop(0, 'rgba(255, 214, 130, ' + (op * 1.35).toFixed(3) + ')');
+        cg.addColorStop(0.55, 'rgba(255, 120, 195, ' + (op * 0.7).toFixed(3) + ')');
+      } else {
+        cg.addColorStop(0, 'rgba(' + cc.rgb[0] + ',' + cc.rgb[1] + ',' + cc.rgb[2] + ',' + op.toFixed(3) + ')');
+        cg.addColorStop(0.6, 'rgba(' + cc.rgb[0] + ',' + cc.rgb[1] + ',' + cc.rgb[2] + ',' + (op * 0.35).toFixed(3) + ')');
+      }
+      cg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(cc.x, cc.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 5. 垂落「时光发光柳丝」光幕（随微风轻摆）
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var ws = 0; ws < willowStrands.length; ws++) {
+      var stw = willowStrands[ws];
+      var sway = Math.sin(tSec * stw.spd + stw.ph) * 14;
+      var ex = stw.x + sway;
+      var ey = stw.y + stw.len;
+      var sg = ctx.createLinearGradient(stw.x, stw.y, ex, ey);
+      sg.addColorStop(0, 'rgba(255,255,255,0)');
+      sg.addColorStop(0.35, isBloom ? 'rgba(255, 218, 138, 0.38)' : 'rgba(110, 232, 255, 0.28)');
+      sg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(stw.x, stw.y);
+      ctx.quadraticCurveTo(stw.x + sway * 0.35, stw.y + stw.len * 0.55, ex, ey);
+      ctx.stroke();
+
+      // 柳丝末梢垂露星点
+      ctx.fillStyle = isBloom ? '#ffd479' : stw.color;
+      ctx.globalAlpha = 0.45 + 0.35 * Math.sin(tSec * 2.2 + stw.ph);
+      ctx.beginPath();
+      ctx.arc(ex, ey - 4, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+
+    // 6. 盘绕树根 + 有机曲线发光树干与晶枝（外层柔光 + 内层亮芯）
     ctx.lineCap = 'round';
+    ctx.save();
+    ctx.shadowColor = isBloom ? '#ffd479' : '#3bf0ff';
+    ctx.shadowBlur = isBloom ? 18 : 10;
+    for (var rt = 0; rt < treeRoots.length; rt++) {
+      var trt = treeRoots[rt];
+      ctx.strokeStyle = isBloom ? 'rgba(255, 216, 145, 0.65)' : 'rgba(90, 200, 255, 0.52)';
+      ctx.lineWidth = trt.w;
+      ctx.beginPath();
+      ctx.moveTo(trt.x1, trt.y1);
+      ctx.quadraticCurveTo(trt.cx, trt.cy, trt.x2, trt.y2);
+      ctx.stroke();
+    }
     for (var bi = 0; bi < branches.length; bi++) {
       var br = branches[bi];
       br.glow = Math.max(0, br.glow - dt * 1.1);
-      var lw = Math.max(1.2, (br.maxDepth - br.depth + 1) * 2.1);
+      var baseOp = 0.42 + fillRatio * 0.28 + br.glow * 0.35;
       ctx.strokeStyle = isBloom
-        ? ('rgba(255, 224, 152, ' + (0.42 + br.glow * 0.5).toFixed(2) + ')')
-        : ('rgba(' + Math.round(72 + br.glow * 180) + ', ' + Math.round(188 + fillRatio * 60) + ', 255, ' + (0.28 + fillRatio * 0.34 + br.glow * 0.38).toFixed(2) + ')');
-      ctx.lineWidth = lw;
+        ? ('rgba(255, 224, 158, ' + Math.min(0.95, baseOp + 0.15).toFixed(2) + ')')
+        : ('rgba(' + Math.round(92 + br.glow * 155) + ', ' + Math.round(206 + fillRatio * 44) + ', 255, ' + Math.min(0.95, baseOp).toFixed(2) + ')');
+      ctx.lineWidth = br.w;
       ctx.beginPath();
       ctx.moveTo(br.x1, br.y1);
-      ctx.lineTo(br.x2, br.y2);
+      ctx.quadraticCurveTo(br.cx, br.cy, br.x2, br.y2);
       ctx.stroke();
+
+      // 树干核心高亮能量脉络
+      if (br.depth <= 2) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.28 + br.glow * 0.45).toFixed(2) + ')';
+        ctx.lineWidth = Math.max(0.8, br.w * 0.28);
+        ctx.stroke();
+      }
     }
+    ctx.restore();
+
+    // 7. 320 片繁茂发光星叶（随微风舒展闪烁，彻底丰盈树冠！）
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var lf = 0; lf < foliageLeaves.length; lf++) {
+      var leaf = foliageLeaves[lf];
+      var lx = leaf.bx + Math.sin(tSec * leaf.swaySpd + leaf.ph) * leaf.swayAmp;
+      var ly = leaf.by + Math.cos(tSec * leaf.swaySpd * 0.8 + leaf.ph) * (leaf.swayAmp * 0.55);
+      var tw = 0.72 + 0.28 * Math.sin(tSec * 2.1 + leaf.ph);
+      var scale = 0.85 + fillRatio * 0.38 + (isBloom ? 0.18 : 0);
+
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(leaf.rot + Math.sin(tSec + leaf.ph) * 0.15);
+      ctx.fillStyle = isBloom && (lf % 3 === 0) ? '#ffd479' : leaf.color;
+      ctx.globalAlpha = Math.min(0.88, leaf.alpha * tw * (0.85 + fillRatio * 0.45));
+      ctx.beginPath();
+      ctx.ellipse(0, 0, leaf.rx * scale, leaf.ry * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 8. 环绕树冠缓缓上升的星尘萤火虫
+    for (var ff = 0; ff < fireflies.length; ff++) {
+      var fly = fireflies[ff];
+      fly.y += fly.vy * dt;
+      fly.x += Math.sin(tSec * 1.3 + fly.ph) * 14 * dt;
+      if (fly.y < H * 0.14) {
+        fly.y = H * 0.84;
+        fly.x = W * 0.5 + (Math.random() - 0.5) * Math.min(W * 0.65, 760);
+      }
+      var fa = 0.35 + 0.55 * Math.abs(Math.sin(tSec * 2.0 + fly.ph));
+      ctx.fillStyle = isBloom ? '#ffd479' : fly.color;
+      ctx.globalAlpha = fa;
+      ctx.beginPath();
+      ctx.arc(fly.x, fly.y, fly.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     // 4. 树冠 16 个旋律连线（将所有已种上的星果串成发光星轨乐谱！）
     ctx.save();
