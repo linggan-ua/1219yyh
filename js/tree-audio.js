@@ -271,28 +271,18 @@
       return { midi: deg, fromCrowd: false, extra: 0 };
     }
 
-    /** 1) 共创收集期：16 拍循环扫树，每扫到一颗观众挂上的音符果就立刻清澈奏出！ */
+    /** 1) 共创收集期：去掉底层持续弦乐与低音，保持安静通透——仅清澈弹响观众种上的星果音符！ */
     function renderGatherStep(step16, t) {
       var barIdx = Math.floor(step16 / 4); // 0..3
-      var inBar = step16 % 4;
       var chordObj = CHORD_LIBRARY[chordSlots[barIdx] % CHORD_LIBRARY.length];
 
-      // 每小节首拍：铺垫该小节由观众决定的温暖和弦
-      if (inBar === 0) {
-        playStringsPad(chordObj.notes, t, beatDur * 4.2, 0.095, false);
-        playCelloBass(chordObj.notes[0], t, beatDur * 3.8, 0.13);
-      }
-
-      // 演奏这一拍树枝上由观众种下的音符！
+      // 仅演奏这一拍树枝上由观众种下的清澈钢琴音符（无底层吵闹弦乐垫底）
       var info = getSlotMelodyMidi(step16, chordObj, false);
       if (info.fromCrowd) {
-        playPiano(info.midi, t, beatDur * 1.9, 0.24);
+        playPiano(info.midi, t, beatDur * 1.65, 0.20);
         if (info.extra && info.extra !== info.midi) {
-          playPiano(info.extra, t + 0.03, beatDur * 1.4, 0.11);
+          playPiano(info.extra, t + 0.03, beatDur * 1.25, 0.09);
         }
-      } else if (inBar === 0 || inBar === 2) {
-        // 还没种音符的空枝位，极轻柔地弹一声呼吸时钟提示节拍
-        playPiano(chordObj.notes[1 + (inBar % 2)], t, beatDur * 0.9, 0.045);
       }
 
       if (callbacks.onScanStep) {
@@ -468,14 +458,16 @@
         return { slot16: idx, midi: midi, name: name };
       },
 
-      /** 将观众丢上来的和弦星团种到对应小节树根 */
+      /** 将观众丢上来的和弦星团种到对应小节树根（收集期用清澈钢琴轻拂确认，不叠吵闹弦乐） */
       plantChord: function (bar4, chordId) {
         var idx = ((bar4 % 4) + 4) % 4;
         var cId = ((chordId % CHORD_LIBRARY.length) + CHORD_LIBRARY.length) % CHORD_LIBRARY.length;
         chordSlots[idx] = cId;
         var chordObj = CHORD_LIBRARY[cId];
         if (ctx && !muted) {
-          playStringsPad(chordObj.notes, ctx.currentTime, 1.4, 0.10, false);
+          for (var i = 1; i < chordObj.notes.length; i++) {
+            playPiano(chordObj.notes[i], ctx.currentTime + (i - 1) * 0.045, 0.9, 0.08);
+          }
         }
         return chordObj;
       },
