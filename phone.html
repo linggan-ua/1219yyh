@@ -4,63 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>双面交响 · 红蓝阵营充能器</title>
-<link rel="stylesheet" href="css/tree.css?v=3">
-<script src="js/tree-net.js?v=3"></script>
-<script src="js/duel-audio.js?v=3"></script>
+<title>音浪星树 · 观众发射台</title>
+<link rel="stylesheet" href="css/tree.css?v=1">
+<script src="js/tree-net.js?v=1"></script>
+<script src="js/tree-audio.js?v=1"></script>
 </head>
 <body>
 
-<div class="phone-duel-wrap blue" id="duel-wrap">
-  <canvas id="phone-fx"></canvas>
+<div class="phone-wrap" id="phone-wrap">
+  <canvas id="phone-canvas"></canvas>
 
-  <!-- 顶部身份、阵营切换与实时大屏战线比分 -->
   <div class="phone-top">
     <div class="phone-header">
-      <div class="my-badge" id="team-badge">
+      <div class="my-badge">
         <span class="my-swatch" id="my-swatch"></span>
-        <span id="my-tag">蓝队 #01</span>
+        <span id="my-tag">我的星标 #01</span>
       </div>
       <div class="phone-actions">
-        <button type="button" class="ctrl-btn" id="btn-switch">换阵营</button>
+        <span class="live-pill" style="padding:5px 10px;font-size:11px;">
+          <span class="live-dot" id="net-dot"></span>
+          <span id="net-text">连接大屏…</span>
+        </span>
         <button type="button" class="ctrl-btn" id="btn-mute">声音</button>
       </div>
     </div>
 
     <div class="phone-sync-card">
-      <div class="duel-teams-row" style="margin-bottom:6px;font-size:12px;">
-        <span style="color:#5ceeff;font-weight:800;">💙 蓝 <b id="p-blue">50%</b></span>
-        <span style="color:#ffd479;font-weight:900;font-variant-numeric:tabular-nums;" id="p-timer">60s</span>
-        <span style="color:#ff5c8a;font-weight:800;"><b id="p-red">50%</b> 红 ❤️</span>
+      <div class="phone-sync-row">
+        <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.1em;">I. 沉睡微风</span>
+        <span>大屏唤醒 <b id="sync-pct">0%</b></span>
       </div>
-      <div class="duel-bar" style="height:8px;">
-        <div class="duel-bar-blue" id="p-bar-blue"></div>
-        <div class="duel-bar-red" id="p-bar-red"></div>
-      </div>
-      <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--dim);">
-        <span id="net-status">连接大屏中…</span>
-        <span>我的贡献 <b id="my-score" style="color:#fff;">0</b></span>
-      </div>
+      <div class="wake-bar"><div class="wake-fill" id="sync-fill"></div></div>
     </div>
   </div>
 
-  <!-- 中央巨型发光能量核（支持多指狂点 + 疯狂划动摩擦充能） -->
-  <div class="core-arena" id="core-arena">
-    <div class="core-ring" id="core-ring">
-      <div class="core-orb" id="core-orb">
-        <div class="core-icon" id="core-icon">💙</div>
-        <div class="core-title" id="core-title">星空古典</div>
-        <div class="core-sub">狂点或划动 · 推向大屏！</div>
-      </div>
+  <div class="phone-lanes-hint">
+    <div class="lane-labels">
+      <span>D5</span><span>E5</span><span>F#5</span><span>A5</span><span>B5</span>
     </div>
-  </div>
-
-  <!-- 底部 5 倍超级脉冲蓄能槽 -->
-  <div class="super-dock">
-    <div class="super-bar-wrap">
-      <div class="super-bar-fill" id="super-fill"></div>
-    </div>
-    <button type="button" class="super-btn" id="btn-super" disabled>⚡ 超级脉冲蓄能中 (0%)</button>
+    <div class="phone-tip">在任意星轨向上划动或轻点 · 向大屏发射星光音符</div>
   </div>
 </div>
 
@@ -71,238 +53,241 @@
   var params = new URLSearchParams(location.search);
   var room = params.get('room') || '1219';
 
-  var uid = localStorage.getItem('yyh_duel_uid') || ('d' + Math.random().toString(36).slice(2, 9));
-  localStorage.setItem('yyh_duel_uid', uid);
-  var num = parseInt(localStorage.getItem('yyh_duel_num') || String(Math.floor(Math.random() * 99) + 1), 10);
-  localStorage.setItem('yyh_duel_num', String(num));
+  // 为每位观众生成持久化专属颜色与星标编号（大屏上会同步显示你的编号！）
+  var PALETTE = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
+  var uid = localStorage.getItem('yyh_tree_uid') || ('u' + Math.random().toString(36).slice(2, 9));
+  localStorage.setItem('yyh_tree_uid', uid);
+  var num = parseInt(localStorage.getItem('yyh_tree_num') || String(Math.floor(Math.random() * 99) + 1), 10);
+  localStorage.setItem('yyh_tree_num', String(num));
   var myTag = '#' + String(num).padStart(2, '0');
+  var myColor = PALETTE[num % PALETTE.length];
 
-  // 默认按编号奇偶自动平衡分队（也可随时点顶部「换阵营」）
-  var myTeam = localStorage.getItem('yyh_duel_team') || (num % 2 === 0 ? 'blue' : 'red');
-  var myScore = 0;
-  var superCharge = 0; // 0 ~ 100
+  var swatch = document.getElementById('my-swatch');
+  swatch.style.background = myColor;
+  swatch.style.color = myColor;
+  document.getElementById('my-tag').textContent = '我的星标 ' + myTag;
 
-  var audio = window.DUEL_AUDIO.createPhoneAudio();
-
-  var wrapEl = document.getElementById('duel-wrap');
-  var swatchEl = document.getElementById('my-swatch');
-  var tagEl = document.getElementById('my-tag');
-  var iconEl = document.getElementById('core-icon');
-  var titleEl = document.getElementById('core-title');
-  var orbEl = document.getElementById('core-orb');
-  var scoreEl = document.getElementById('my-score');
-  var superFill = document.getElementById('super-fill');
-  var btnSuper = document.getElementById('btn-super');
-
-  function applyTeamUi() {
-    var isRed = myTeam === 'red';
-    wrapEl.className = 'phone-duel-wrap ' + (isRed ? 'red' : 'blue');
-    var col = isRed ? '#ff2a6d' : '#00e5ff';
-    swatchEl.style.background = col;
-    swatchEl.style.color = col;
-    tagEl.textContent = (isRed ? '红队 ' : '蓝队 ') + myTag;
-    iconEl.textContent = isRed ? '❤️' : '💙';
-    titleEl.textContent = isRed ? '赛博电音' : '星空古典';
-    localStorage.setItem('yyh_duel_team', myTeam);
-  }
-  applyTeamUi();
-
-  function syncSuperUi() {
-    var pct = Math.min(100, Math.round(superCharge));
-    superFill.style.width = pct + '%';
-    if (pct >= 100) {
-      btnSuper.disabled = false;
-      btnSuper.classList.add('ready');
-      btnSuper.textContent = '⚡ 点击释放 5 倍超级脉冲！';
-    } else {
-      btnSuper.disabled = true;
-      btnSuper.classList.remove('ready');
-      btnSuper.textContent = '⚡ 超级脉冲蓄能中 (' + pct + '%)';
-    }
-  }
-  syncSuperUi();
+  var phoneAudio = window.TREE_AUDIO.createPhoneAudio();
+  var bloomMode = false;
+  var myShots = 0;
 
   // ==================== 实时连接大屏 ====================
-  var netStatus = document.getElementById('net-status');
-  var pBlue = document.getElementById('p-blue');
-  var pRed = document.getElementById('p-red');
-  var pBarBlue = document.getElementById('p-bar-blue');
-  var pBarRed = document.getElementById('p-bar-red');
-  var pTimer = document.getElementById('p-timer');
+  var netDot = document.getElementById('net-dot');
+  var netText = document.getElementById('net-text');
+  var syncPhase = document.getElementById('sync-phase');
+  var syncPct = document.getElementById('sync-pct');
+  var syncFill = document.getElementById('sync-fill');
+  var phoneWrap = document.getElementById('phone-wrap');
 
   var net = window.TREE_NET.createClient({
     room: room,
     role: 'p',
     onStatus: function (st) {
-      netStatus.textContent = st === 'online' ? '● 已同步大屏' : '连接大屏中…';
-      netStatus.style.color = st === 'online' ? '#2ee59d' : '#ffd479';
+      netDot.classList.toggle('online', st === 'online');
+      netText.textContent = st === 'online' ? '已连大屏' : '连接中…';
     },
     onConnect: function () {
-      net.publish('join', { uid: uid, tag: myTag, team: myTeam });
+      net.publish('join', { uid: uid, tag: myTag, color: myColor });
     },
     onMessage: function (topic, data) {
       if (topic === 'state' && data) {
-        pBlue.textContent = data.bluePct + '%';
-        pRed.textContent = data.redPct + '%';
-        pBarBlue.style.width = data.bluePct + '%';
-        pBarRed.style.width = data.redPct + '%';
-        pTimer.textContent = data.roundOver ? '本轮结束' : (data.timeLeft + 's');
+        var w = Math.max(0, Math.min(100, data.wake || 0));
+        syncPct.textContent = w + '%';
+        syncFill.style.width = w + '%';
+        if (data.phase) syncPhase.textContent = data.phase;
+        bloomMode = !!data.bloom;
+        phoneWrap.classList.toggle('bloom', bloomMode);
+        syncPhase.style.color = bloomMode ? '#ffd479' : '#3bf0ff';
       }
     }
   });
   net.subscribe('state');
   net.connect();
 
+  // 每 25 秒保活席位心跳
   setInterval(function () {
-    net.publish('join', { uid: uid, tag: myTag, team: myTeam });
-  }, 22000);
-
-  // ==================== 按钮与充能逻辑 ====================
-  document.getElementById('btn-switch').addEventListener('click', function () {
-    audio.init();
-    myTeam = myTeam === 'red' ? 'blue' : 'red';
-    applyTeamUi();
-    net.publish('join', { uid: uid, tag: myTag, team: myTeam });
-  });
+    net.publish('join', { uid: uid, tag: myTag, color: myColor });
+  }, 25000);
 
   var btnMute = document.getElementById('btn-mute');
   btnMute.addEventListener('click', function () {
-    audio.init();
-    var next = !audio.isMuted();
-    audio.setMuted(next);
+    phoneAudio.init();
+    var next = !phoneAudio.isMuted();
+    phoneAudio.setMuted(next);
     btnMute.classList.toggle('on', next);
     btnMute.textContent = next ? '静音' : '声音';
   });
 
-  // 手机端粒子特效画布
-  var fxCanvas = document.getElementById('phone-fx');
-  var fxCtx = fxCanvas.getContext('2d');
+  // ==================== 5 轨星弦声波发射台渲染 ====================
+  var canvas = document.getElementById('phone-canvas');
+  var ctx = canvas.getContext('2d');
   var W = 375, H = 667, DPR = 1;
-  var particles = [];
+  var laneGlow = [0, 0, 0, 0, 0];
+  var orbs = [];
+  var rings = [];
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth;
     H = window.innerHeight;
-    fxCanvas.width = Math.floor(W * DPR);
-    fxCanvas.height = Math.floor(H * DPR);
-    fxCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   resize();
   window.addEventListener('resize', resize);
 
-  function spawnTouchFx(x, y, isSuper) {
-    var col = myTeam === 'red' ? '#ff2a6d' : '#00e5ff';
-    var n = isSuper ? 26 : 8;
-    for (var i = 0; i < n; i++) {
-      if (particles.length > 140) break;
-      var ang = Math.random() * Math.PI * 2;
-      var spd = (isSuper ? 180 : 90) + Math.random() * 190;
-      particles.push({
-        x: x, y: y,
-        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 60,
-        r: (isSuper ? 3.5 : 2.2) + Math.random() * 2.5,
-        color: i % 3 === 0 ? '#ffffff' : col,
-        life: 0, maxLife: 0.45 + Math.random() * 0.3
-      });
-    }
-  }
+  var lastShotAt = 0;
 
-  var lastBoostAt = 0;
-
-  function triggerBoost(x, y, isSuper) {
+  function fireOrb(clientX, clientY) {
     var now = performance.now();
-    if (!isSuper && now - lastBoostAt < 95) return;
-    lastBoostAt = now;
+    if (now - lastShotAt < 95) return; // 防连点刷屏限流，保证悦耳节奏感
+    lastShotAt = now;
 
-    var power = isSuper ? 5 : 1;
-    myScore += power;
-    scoreEl.textContent = String(myScore);
+    var lane = Math.max(0, Math.min(4, Math.floor((clientX / W) * 5)));
+    laneGlow[lane] = 1.0;
+    myShots++;
 
-    if (isSuper) {
-      superCharge = 0;
-    } else {
-      superCharge = Math.min(100, superCharge + 7.5);
-    }
-    syncSuperUi();
+    // 1. 手机端立刻奏响纯净 D 大调五声音阶水晶竖琴（零杂音）
+    phoneAudio.playShootNote(lane, bloomMode);
 
-    // 1. 手机同步奏响和谐阵营乐音
-    audio.playBoost(myTeam, isSuper);
-
-    // 2. 震动 + 能量核脉冲回弹
+    // 2. 震动反馈
     if (navigator.vibrate) {
-      try { navigator.vibrate(isSuper ? [20, 30, 30] : 10); } catch (e) {}
+      try { navigator.vibrate(12); } catch (e) {}
     }
-    orbEl.classList.remove('pop');
-    void orbEl.offsetWidth;
-    orbEl.classList.add('pop');
-    spawnTouchFx(x, y, isSuper);
 
-    // 3. 实时推向舞台大屏战线！
-    net.publish('boost', {
+    // 3. 实时发送给舞台大屏（大屏底部立刻升起带我编号的流星光弹！）
+    net.publish('shoot', {
       uid: uid,
       tag: myTag,
-      team: myTeam,
-      power: power,
-      isSuper: !!isSuper
+      color: myColor,
+      lane: lane
     });
+
+    // 4. 手机屏幕本地光弹冲出顶部动画
+    var laneX = (lane + 0.5) * (W / 5);
+    orbs.push({
+      x: laneX,
+      y: Math.max(H * 0.35, clientY),
+      vy: -980 - Math.random() * 220,
+      color: bloomMode ? '#ffd479' : myColor,
+      trail: []
+    });
+    rings.push({ x: laneX, y: clientY, r: 8, a: 0.9, color: myColor });
   }
 
-  btnSuper.addEventListener('click', function () {
-    if (superCharge < 100) return;
-    audio.init();
-    triggerBoost(W * 0.5, H * 0.52, true);
-  });
-
-  // 支持多指狂点 + 疯狂滑动摩擦充能！
-  var arena = document.getElementById('core-arena');
-  var swipeDist = {};
-
-  arena.addEventListener('pointerdown', function (ev) {
-    audio.init();
-    swipeDist[ev.pointerId] = { x: ev.clientX, y: ev.clientY, acc: 0 };
-    triggerBoost(ev.clientX, ev.clientY, false);
+  // 支持多指轻点或向上划动连发
+  var touches = {};
+  window.addEventListener('pointerdown', function (ev) {
+    if (ev.target && ev.target.closest && ev.target.closest('.phone-actions')) return;
+    phoneAudio.init();
+    touches[ev.pointerId] = { x: ev.clientX, y: ev.clientY, fired: false };
+    fireOrb(ev.clientX, ev.clientY);
+    touches[ev.pointerId].fired = true;
   }, { passive: true });
 
-  arena.addEventListener('pointermove', function (ev) {
-    var t = swipeDist[ev.pointerId];
+  window.addEventListener('pointermove', function (ev) {
+    var t = touches[ev.pointerId];
     if (!t) return;
-    t.acc += Math.hypot(ev.clientX - t.x, ev.clientY - t.y);
-    t.x = ev.clientX;
-    t.y = ev.clientY;
-    if (t.acc >= 56) {
-      t.acc = 0;
-      triggerBoost(ev.clientX, ev.clientY, false);
+    var dy = t.y - ev.clientY;
+    var dx = Math.abs(ev.clientX - t.x);
+    // 向上滑过 52px 或跨到相邻星轨时再次触发连发，像拨动五根琴弦！
+    var oldLane = Math.floor((t.x / W) * 5);
+    var newLane = Math.floor((ev.clientX / W) * 5);
+    if (dy > 52 || (newLane !== oldLane && dx > 28)) {
+      t.x = ev.clientX;
+      t.y = ev.clientY;
+      fireOrb(ev.clientX, ev.clientY);
     }
   }, { passive: true });
 
-  function endSwipe(ev) { delete swipeDist[ev.pointerId]; }
-  arena.addEventListener('pointerup', endSwipe, { passive: true });
-  arena.addEventListener('pointercancel', endSwipe, { passive: true });
+  function endTouch(ev) { delete touches[ev.pointerId]; }
+  window.addEventListener('pointerup', endTouch, { passive: true });
+  window.addEventListener('pointercancel', endTouch, { passive: true });
 
-  // 粒子动画循环
   var lastTs = performance.now();
-  function loop(ts) {
-    requestAnimationFrame(loop);
+  function frame(ts) {
+    requestAnimationFrame(frame);
     var dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
 
-    fxCtx.clearRect(0, 0, W, H);
-    for (var i = particles.length - 1; i >= 0; i--) {
-      var p = particles[i];
-      p.life += dt;
-      if (p.life >= p.maxLife) { particles.splice(i, 1); continue; }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      fxCtx.fillStyle = p.color;
-      fxCtx.globalAlpha = 1 - p.life / p.maxLife;
-      fxCtx.beginPath();
-      fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      fxCtx.fill();
+    ctx.clearRect(0, 0, W, H);
+
+    // 绘制 5 条纵向星弦发射轨
+    var colW = W / 5;
+    for (var i = 0; i < 5; i++) {
+      laneGlow[i] = Math.max(0, laneGlow[i] - dt * 2.6);
+      var cx = (i + 0.5) * colW;
+      var g = laneGlow[i];
+
+      var grad = ctx.createLinearGradient(cx, H * 0.22, cx, H * 0.90);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.5, g > 0.05 ? myColor : 'rgba(255,255,255,0.16)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+
+      ctx.strokeStyle = grad;
+      ctx.globalAlpha = 0.28 + g * 0.72;
+      ctx.lineWidth = 1.5 + g * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, H * 0.20);
+      ctx.lineTo(cx, H * 0.88);
+      ctx.stroke();
+
+      // 轨道底部能量节点
+      ctx.fillStyle = g > 0.05 ? '#ffffff' : myColor;
+      ctx.globalAlpha = 0.35 + g * 0.65;
+      ctx.beginPath();
+      ctx.arc(cx, H * 0.82, 5 + g * 6, 0, Math.PI * 2);
+      ctx.fill();
     }
-    fxCtx.globalAlpha = 1;
+    ctx.globalAlpha = 1;
+
+    // 冲向顶部屏幕外（飞入大屏）的星光球
+    for (var oi = orbs.length - 1; oi >= 0; oi--) {
+      var o = orbs[oi];
+      o.y += o.vy * dt;
+      o.trail.push({ x: o.x, y: o.y });
+      if (o.trail.length > 10) o.trail.shift();
+      if (o.y < -60) { orbs.splice(oi, 1); continue; }
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var k = 1; k < o.trail.length; k++) {
+        var frac = k / o.trail.length;
+        ctx.strokeStyle = o.color;
+        ctx.globalAlpha = frac * 0.85;
+        ctx.lineWidth = frac * 10;
+        ctx.beginPath();
+        ctx.moveTo(o.trail[k - 1].x, o.trail[k - 1].y);
+        ctx.lineTo(o.trail[k].x, o.trail[k].y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = o.color;
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 触点涟漪
+    for (var ri = rings.length - 1; ri >= 0; ri--) {
+      var r = rings[ri];
+      r.r += 160 * dt;
+      r.a -= dt * 2.2;
+      if (r.a <= 0) { rings.splice(ri, 1); continue; }
+      ctx.strokeStyle = r.color;
+      ctx.globalAlpha = r.a;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
   }
-  requestAnimationFrame(loop);
+
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>双面交响 · 红蓝曲风夺旗战（大屏端）</title>
-<link rel="stylesheet" href="css/tree.css?v=3">
-<script src="js/tree-net.js?v=3"></script>
-<script src="js/duel-audio.js?v=3"></script>
+<title>音浪星树 · 舞台大屏联动端</title>
+<link rel="stylesheet" href="css/tree.css?v=1">
+<script src="js/tree-net.js?v=1"></script>
+<script src="js/tree-audio.js?v=1"></script>
 </head>
 <body>
 
@@ -16,28 +16,21 @@
   <div class="stage-top">
     <div class="stage-brand">
       <span class="stage-kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2</span>
-      <div class="stage-title">双面交响 · 红蓝曲风夺旗战</div>
+      <div class="stage-title">音浪星树 · ASTRAL TREE</div>
     </div>
 
-    <!-- 顶部中央红蓝战线拉锯计分板 -->
-    <div class="duel-scoreboard">
-      <div class="duel-teams-row">
-        <div class="team-pill blue">
-          <span>💙 星空古典</span>
-          <b id="blue-pct">50%</b>
-        </div>
-        <div class="duel-timer" id="duel-timer">60s</div>
-        <div class="team-pill red">
-          <b id="red-pct">50%</b>
-          <span>赛博电音 ❤️</span>
-        </div>
+    <div class="wake-panel">
+      <div class="wake-row">
+        <span class="wake-phase" id="wake-phase">I. 沉睡微风</span>
+        <span class="wake-pct" id="wake-pct">0%</span>
       </div>
-      <div class="duel-bar">
-        <div class="duel-bar-blue" id="bar-blue"></div>
-        <div class="duel-bar-clash" id="bar-clash"></div>
-        <div class="duel-bar-red" id="bar-red"></div>
+      <div class="wake-bar"><div class="wake-fill" id="wake-fill"></div></div>
+      <div class="wake-milestones">
+        <span>微风</span>
+        <span>钢琴初醒 25%</span>
+        <span>弦乐织梦 55%</span>
+        <span>生命绽放 85%</span>
       </div>
-      <div class="duel-lead-badge" id="lead-badge">势均力敌 · 古典与电音交锋中</div>
     </div>
 
     <div class="stage-right">
@@ -45,46 +38,31 @@
         <span class="live-dot" id="net-dot"></span>
         <span id="net-text">连接中…</span>
         <span>·</span>
-        <span>蓝 <b id="cnt-blue" style="color:#3bf0ff;">0</b> / 红 <b id="cnt-red" style="color:#ff3366;">0</b></span>
+        <span>在线 <b id="online-count">0</b></span>
       </div>
       <div class="ctrl-bar">
-        <button type="button" class="ctrl-btn" id="btn-sim">模拟红蓝对抗</button>
-        <button type="button" class="ctrl-btn" id="btn-restart">重开 60s</button>
+        <button type="button" class="ctrl-btn" id="btn-sim">模拟观众齐射</button>
         <button type="button" class="ctrl-btn" id="btn-qr">隐藏码</button>
         <button type="button" class="ctrl-btn" id="btn-mute">音响</button>
+        <button type="button" class="ctrl-btn" id="btn-reset">重置唤醒</button>
       </div>
     </div>
   </div>
 </div>
 
-<!-- 阵营反超 / 超级脉冲全屏播报横幅 -->
-<div class="takeover-banner" id="takeover-banner"></div>
-
-<!-- 60秒结束胜出结算卡片 -->
-<div class="duel-result-mask" id="result-mask">
-  <div class="duel-result-card" id="result-card">
-    <div class="stage-kicker" style="margin-bottom:8px;">FINAL SYMPHONY · 本场胜出曲风</div>
-    <h2 id="res-winner">💙 星空古典 胜出！</h2>
-    <div class="res-score-line" id="res-ratio">蓝队 58%  vs  红队 42%</div>
-    <div class="res-mvp-title">本场贡献 MVP 观众</div>
-    <div class="res-mvp-list" id="res-mvp-list"></div>
-    <button type="button" class="primary-cta" id="btn-next-round" style="margin-top:20px;">开启下一轮对决</button>
-  </div>
-</div>
-
-<!-- 右下角扫码加入卡片 -->
+<!-- 右下角扫码加入卡片（点击可放大/还原） -->
 <div class="qr-card" id="qr-card" title="点击放大/还原二维码">
   <div class="qr-box"><img id="qr-img" alt="扫码加入"></div>
-  <div class="qr-label">扫码加入红蓝阵营推战线</div>
+  <div class="qr-label">微信/相机扫码发射星光</div>
   <div class="qr-sub" id="room-label">ROOM: 1219</div>
 </div>
 
-<!-- 舞台启动遮罩 -->
+<!-- 舞台开场解锁音频遮罩 -->
 <div class="stage-start-mask" id="stage-mask">
-  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏双面交响</div>
-  <h1>红蓝曲风夺旗战 · 双面交响</h1>
-  <p>同一首星海交响曲，两种截然不同的实时编曲！观众扫码加入 💙 星空古典 或 ❤️ 赛博电音，无需卡节拍，狂点连划或释放超级脉冲把战线推向对方——谁占优势，舞台音响立刻实时切换为谁的曲风！</p>
-  <button type="button" class="primary-cta" id="btn-stage-start">开启舞台大屏与双面音响</button>
+  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏投影端</div>
+  <h1>音浪星树 · 全场齐射唤醒旋律</h1>
+  <p>全屏投影至舞台大屏并接入现场音响。观众扫描右下角二维码后，每次在手机上发射音符，大屏底部都会升起带专属编号的星光流弹飞向生命之树，共同解锁四层交响编曲直至 100% 生命绽放。</p>
+  <button type="button" class="primary-cta" id="btn-stage-start">开启舞台大屏与主音响</button>
 </div>
 
 <script>
@@ -95,11 +73,12 @@
   var room = params.get('room') || '1219';
   document.getElementById('room-label').textContent = 'ROOM: ' + room + '（点此放大）';
 
+  // 自动生成指向当前同目录下 phone.html 的扫码二维码
   var phoneUrl = new URL('phone.html?room=' + encodeURIComponent(room), location.href).href;
-  document.getElementById('qr-img').src =
-    'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=6&data=' + encodeURIComponent(phoneUrl);
+  var qrImg = document.getElementById('qr-img');
+  qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=6&data=' + encodeURIComponent(phoneUrl);
 
-  var audio = window.DUEL_AUDIO.createStageAudio();
+  var stageAudio = window.TREE_AUDIO.createStageAudio();
   var canvas = document.getElementById('stage-canvas');
   var ctx = canvas.getContext('2d');
   var W = 1280, H = 720, DPR = 1;
@@ -111,144 +90,156 @@
     canvas.width = Math.floor(W * DPR);
     canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    buildTreeGeometry();
+    buildStars();
   }
-  resize();
-  window.addEventListener('resize', resize);
 
-  // ==================== 对决核心状态 ====================
-  var started = false;
-  var roundOver = false;
-  var timeLeft = 60.0;
-  var targetRedRatio = 0.5;   // 0.0 = 蓝队完胜, 1.0 = 红队完胜
-  var displayRedRatio = 0.5;
-  var currentLeader = 'tie';  // 'blue' | 'red' | 'tie'
-  var clashShake = 0;
-
-  var players = Object.create(null); // uid -> { tag, team, score, lastSeen }
-  var beams = [];
-  var sparks = [];
+  // ==================== 状态数据 ====================
+  var wake = 0.04;         // 0.0 ~ 1.0 全场旋律唤醒度
+  var displayWake = 0.04;
+  var bloomTimer = 0;      // 达到 100% 后的盛放光环计时
+  var totalShots = 0;
   var simRunning = false;
-  var simTimer = null;
-  var simPhase = 0;
+  var simInterval = null;
 
-  var bannerEl = document.getElementById('takeover-banner');
-  var bannerTimer = null;
+  var seats = Object.create(null); // uid -> { tag, color, slotX, lastSeen, pulse }
+  var projectiles = [];            // 飞向星树的彩色流星光弹
+  var ripples = [];                // 命中涟漪
+  var petals = [];                 // 飘升的星光花瓣
+  var stars = [];
+  var branches = [];
+  var crownTargets = [];           // 树冠命中点集合
 
-  function showBanner(text, team) {
-    bannerEl.textContent = text;
-    bannerEl.className = 'takeover-banner show ' + (team || '');
-    if (bannerTimer) clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(function () {
-      bannerEl.classList.remove('show');
-    }, 1800);
-  }
-
-  function registerPlayer(uid, tag, team) {
-    var now = Date.now();
-    if (!players[uid]) {
-      players[uid] = { uid: uid, tag: tag || '#01', team: team === 'red' ? 'red' : 'blue', score: 0, lastSeen: now };
-    } else {
-      players[uid].lastSeen = now;
-      if (tag) players[uid].tag = tag;
-      if (team === 'red' || team === 'blue') players[uid].team = team;
-    }
-    return players[uid];
-  }
-
-  function handleBoost(uid, tag, team, power, isSuper) {
-    if (!started || roundOver) return;
-    var p = registerPlayer(uid, tag, team);
-    var amt = Math.max(1, Math.min(8, power || 1));
-    p.score += amt;
-
-    // 计算在线人数动态缩放推力（单人可畅快推满，百人齐推也不会一秒拉爆）
-    var activeN = Math.max(1, Object.keys(players).length);
-    var step = (isSuper ? 0.055 : 0.015) / Math.pow(activeN, 0.42);
-    if (p.team === 'red') targetRedRatio = Math.min(0.94, targetRedRatio + step);
-    else targetRedRatio = Math.max(0.06, targetRedRatio - step);
-
-    // 生成从蓝/红侧冲向中央战线的带编号能量光束！
-    var isRed = p.team === 'red';
-    var startX = isRed ? (W + 10) : -10;
-    var startY = H * (0.20 + Math.random() * 0.68);
-    var clashX = (1 - displayRedRatio) * W; // 左侧为蓝 (宽度 1-redRatio)，右侧为红 (宽度 redRatio)
-    var targetY = H * (0.24 + Math.random() * 0.56);
-
-    beams.push({
-      sx: startX, sy: startY,
-      tx: clashX, ty: targetY,
-      t: 0, speed: isSuper ? 2.4 : (2.6 + Math.random() * 0.9),
-      team: p.team,
-      color: isRed ? '#ff2a6d' : '#00e5ff',
-      tag: p.tag,
-      isSuper: !!isSuper
-    });
-
-    if (isSuper) {
-      showBanner((isRed ? '⚡ 红队 ' : '⚡ 蓝队 ') + p.tag + ' 释放 5 倍超级脉冲！', p.team);
-    }
-  }
-
-  function spawnClashSparks(x, y, color, count) {
-    clashShake = Math.min(18, clashShake + (count > 12 ? 12 : 4));
-    for (var i = 0; i < count; i++) {
-      if (sparks.length > 260) break;
-      var ang = Math.random() * Math.PI * 2;
-      var spd = 70 + Math.random() * 240;
-      sparks.push({
-        x: x, y: y,
-        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        r: 2 + Math.random() * 3.5,
-        color: i % 3 === 0 ? '#ffffff' : color,
-        life: 0, maxLife: 0.35 + Math.random() * 0.35
+  function buildStars() {
+    stars = [];
+    for (var i = 0; i < 120; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.82,
+        r: 0.6 + Math.random() * 1.7,
+        a: 0.2 + Math.random() * 0.65,
+        sp: 0.6 + Math.random() * 1.8,
+        ph: Math.random() * Math.PI * 2
       });
     }
   }
 
-  function resetRound() {
-    roundOver = false;
-    timeLeft = 60.0;
-    targetRedRatio = 0.5;
-    displayRedRatio = 0.5;
-    currentLeader = 'tie';
-    audio.setRedRatio(0.5);
-    var ks = Object.keys(players);
-    for (var i = 0; i < ks.length; i++) players[ks[i]].score = 0;
-    document.getElementById('result-mask').classList.remove('show');
-    showBanner('新一轮双面交响对决开始！', '');
+  /** 递归生成优雅的晶体「生命之树」骨架 */
+  function buildTreeGeometry() {
+    branches = [];
+    crownTargets = [];
+    var baseX = W * 0.5;
+    var baseY = H * 0.86;
+    var trunkLen = Math.min(W, H) * 0.21;
+
+    function grow(x, y, len, angle, depth, maxDepth, seed) {
+      var x2 = x + Math.cos(angle) * len;
+      var y2 = y + Math.sin(angle) * len;
+      branches.push({
+        x1: x, y1: y, x2: x2, y2: y2,
+        depth: depth, maxDepth: maxDepth,
+        glow: 0, hue: (seed * 37) % 360
+      });
+      if (depth >= maxDepth - 2) {
+        crownTargets.push({ x: x2, y: y2, energy: 0, color: '#3bf0ff', size: 3 + (maxDepth - depth) * 1.8 });
+      }
+      if (depth >= maxDepth) return;
+
+      var spread = 0.34 + (depth * 0.045);
+      var shrink = 0.72;
+      grow(x2, y2, len * shrink, angle - spread + Math.sin(seed) * 0.06, depth + 1, maxDepth, seed * 2 + 1);
+      grow(x2, y2, len * shrink, angle + spread + Math.cos(seed) * 0.06, depth + 1, maxDepth, seed * 2 + 2);
+      if (depth === 1 || depth === 3) {
+        grow(x2, y2, len * 0.76, angle + Math.sin(seed * 3) * 0.14, depth + 1, maxDepth, seed * 3 + 5);
+      }
+    }
+
+    grow(baseX, baseY, trunkLen, -Math.PI / 2, 0, 5, 1);
   }
 
-  function finishRound() {
-    roundOver = true;
-    var bluePct = Math.round((1 - displayRedRatio) * 100);
-    var redPct = 100 - bluePct;
-    var winTeam = redPct > bluePct ? 'red' : 'blue';
+  resize();
+  window.addEventListener('resize', resize);
 
-    // 锁定胜出曲风尽情演奏！
-    targetRedRatio = winTeam === 'red' ? 0.92 : 0.08;
-    audio.playTakeover(winTeam);
-
-    var card = document.getElementById('result-card');
-    card.className = 'duel-result-card ' + winTeam;
-    document.getElementById('res-winner').textContent =
-      winTeam === 'red' ? '❤️ 赛博电音 制霸全场！' : '💙 星空古典 制霸全场！';
-    document.getElementById('res-ratio').textContent = '💙 蓝队 ' + bluePct + '%   vs   红队 ' + redPct + '% ❤️';
-
-    // 统计前三名 MVP 观众编号
-    var list = Object.keys(players).map(function (k) { return players[k]; });
-    list.sort(function (a, b) { return b.score - a.score; });
-    var top3 = list.slice(0, 3);
-    var mvpEl = document.getElementById('res-mvp-list');
-    if (top3.length === 0) {
-      mvpEl.innerHTML = '<div class="mvp-chip">等待观众扫码加入</div>';
+  // ==================== 观众管理与光弹发射 ====================
+  function touchSeat(uid, tag, color, laneHint) {
+    var now = Date.now();
+    if (!seats[uid]) {
+      // 均匀分布在大屏底部星光席位弧线上
+      var hash = 0;
+      for (var i = 0; i < uid.length; i++) hash = (hash * 31 + uid.charCodeAt(i)) % 1000;
+      var normX = 0.12 + (hash / 1000) * 0.76;
+      seats[uid] = {
+        uid: uid,
+        tag: tag || ('#' + String((hash % 99) + 1).padStart(2, '0')),
+        color: color || '#3bf0ff',
+        normX: normX,
+        lastSeen: now,
+        pulse: 1
+      };
     } else {
-      mvpEl.innerHTML = top3.map(function (p, idx) {
-        var medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : '🥉');
-        var cls = p.team === 'red' ? 'red' : 'blue';
-        return '<div class="mvp-chip ' + cls + '">' + medal + ' ' + p.tag + ' · ' + p.score + ' 能量</div>';
-      }).join('');
+      seats[uid].lastSeen = now;
+      seats[uid].pulse = 1;
+      if (tag) seats[uid].tag = tag;
+      if (color) seats[uid].color = color;
     }
-    document.getElementById('result-mask').classList.add('show');
+    return seats[uid];
+  }
+
+  function spawnProjectile(uid, tag, color, lane) {
+    var seat = touchSeat(uid, tag, color, lane);
+    var sx = seat.normX * W;
+    var sy = H * 0.91 - Math.sin(seat.normX * Math.PI) * 26;
+    var target = crownTargets[Math.floor(Math.random() * crownTargets.length)] || { x: W * 0.5, y: H * 0.42 };
+
+    // 优雅弧线控制点
+    var cx = (sx + target.x) * 0.5 + (Math.random() - 0.5) * 140;
+    var cy = Math.min(sy, target.y) - 60 - Math.random() * 80;
+
+    projectiles.push({
+      sx: sx, sy: sy, cx: cx, cy: cy,
+      tx: target.x, ty: target.y, targetRef: target,
+      t: 0, speed: 1.15 + Math.random() * 0.35,
+      color: seat.color, tag: seat.tag, lane: lane || 0,
+      trail: []
+    });
+    totalShots++;
+  }
+
+  function onProjectileHit(p) {
+    // 提升全场唤醒度（单人也能流畅推高，多人齐射时动态阻尼防止 2 秒就满）
+    var onlineN = Math.max(1, Object.keys(seats).length);
+    var gain = Math.max(0.0055, 0.026 / Math.sqrt(onlineN));
+    wake = Math.min(1.0, wake + gain);
+
+    if (p.targetRef) {
+      p.targetRef.energy = 1.0;
+      p.targetRef.color = p.color;
+    }
+
+    // 点亮邻近树枝脉络
+    for (var i = 0; i < branches.length; i++) {
+      var b = branches[i];
+      var dist = Math.hypot(b.x2 - p.tx, b.y2 - p.ty);
+      if (dist < 130) b.glow = Math.min(1, b.glow + (1 - dist / 130) * 0.75);
+    }
+
+    ripples.push({ x: p.tx, y: p.ty, r: 6, maxR: 54 + wake * 42, color: p.color, a: 0.95 });
+
+    // 绽放飞舞星光花瓣
+    var count = wake >= 0.85 ? 6 : 3;
+    for (var k = 0; k < count; k++) {
+      if (petals.length > 260) break;
+      petals.push({
+        x: p.tx, y: p.ty,
+        vx: (Math.random() - 0.5) * 85,
+        vy: -28 - Math.random() * 68,
+        r: 2.2 + Math.random() * 3.4,
+        color: Math.random() < 0.25 ? '#ffd479' : p.color,
+        life: 0, maxLife: 1.4 + Math.random() * 1.4
+      });
+    }
+
+    stageAudio.playImpactChime(p.lane);
   }
 
   // ==================== 实时联动通信 ====================
@@ -264,83 +255,83 @@
     },
     onMessage: function (topic, data) {
       if (!data) return;
-      if (topic === 'join' && data.uid) {
-        registerPlayer(data.uid, data.tag, data.team);
-      } else if (topic === 'boost' && data.uid) {
-        handleBoost(data.uid, data.tag, data.team, data.power || 1, !!data.isSuper);
+      if (topic === 'join') {
+        touchSeat(data.uid || 'anon', data.tag, data.color, 0);
+      } else if (topic === 'shoot') {
+        spawnProjectile(data.uid || 'anon', data.tag, data.color, data.lane || 0);
       }
     }
   });
   net.subscribe('join');
-  net.subscribe('boost');
+  net.subscribe('shoot');
   net.connect();
 
-  // 每 350ms 向全场手机同步战线比分与倒计时
+  // 每 450ms 向全场观众手机广播当前大屏唤醒度与乐章阶段（手机端同步极光状态）
+  function getPhaseInfo(w) {
+    if (w >= 0.85) return { idx: 4, name: 'IV. 生命绽放 · SYMPHONY BLOOM', bloom: true };
+    if (w >= 0.55) return { idx: 3, name: 'III. 弦乐织梦', bloom: false };
+    if (w >= 0.25) return { idx: 2, name: 'II. 钢琴初醒', bloom: false };
+    return { idx: 1, name: 'I. 沉睡微风', bloom: false };
+  }
+
   setInterval(function () {
+    // 清理 90 秒无心跳的离线席位
     var now = Date.now();
-    var ks = Object.keys(players);
-    var cBlue = 0, cRed = 0;
+    var ks = Object.keys(seats);
     for (var i = 0; i < ks.length; i++) {
-      var p = players[ks[i]];
-      if (now - p.lastSeen > 90000) { delete players[ks[i]]; continue; }
-      if (p.team === 'red') cRed++; else cBlue++;
+      if (now - seats[ks[i]].lastSeen > 90000) delete seats[ks[i]];
     }
-    document.getElementById('cnt-blue').textContent = String(cBlue);
-    document.getElementById('cnt-red').textContent = String(cRed);
+    var onlineCount = Object.keys(seats).length;
+    document.getElementById('online-count').textContent = String(onlineCount);
 
-    var redPct = Math.round(displayRedRatio * 100);
+    var ph = getPhaseInfo(displayWake);
     net.publish('state', {
-      redPct: redPct,
-      bluePct: 100 - redPct,
-      timeLeft: Math.ceil(timeLeft),
-      leader: currentLeader,
-      roundOver: roundOver
+      wake: Math.round(displayWake * 100),
+      phase: ph.name,
+      bloom: ph.bloom,
+      online: onlineCount
     });
-  }, 350);
+  }, 450);
 
-  // ==================== 导播控制 ====================
+  // ==================== 导播控制按钮 ====================
   document.getElementById('btn-stage-start').addEventListener('click', function () {
-    started = true;
-    audio.start();
+    stageAudio.start();
     document.getElementById('stage-mask').classList.add('hidden');
   });
 
-  document.getElementById('btn-restart').addEventListener('click', function () {
-    started = true;
-    audio.start();
-    resetRound();
-  });
-  document.getElementById('btn-next-round').addEventListener('click', function () {
-    audio.start();
-    resetRound();
+  // 大屏也支持鼠标直接点击发射测试光弹
+  canvas.addEventListener('pointerdown', function (ev) {
+    stageAudio.start();
+    var palette = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5'];
+    var c = palette[Math.floor(Math.random() * palette.length)];
+    spawnProjectile('stage_click_' + Math.floor(ev.clientX / 40), 'HOST', c, Math.floor((ev.clientX / W) * 5));
   });
 
   var btnSim = document.getElementById('btn-sim');
   btnSim.addEventListener('click', function () {
-    started = true;
-    audio.start();
+    stageAudio.start();
     simRunning = !simRunning;
     btnSim.classList.toggle('on', simRunning);
-    btnSim.textContent = simRunning ? '停止模拟' : '模拟红蓝对抗';
+    btnSim.textContent = simRunning ? '停止模拟' : '模拟观众齐射';
     if (simRunning) {
-      simTimer = setInterval(function () {
-        if (roundOver) return;
-        simPhase += 0.12;
-        // 模拟真实红蓝波浪式交替反超，方便试听曲风瞬间切换效果！
-        var redBias = 0.5 + Math.sin(simPhase) * 0.34;
-        var team = Math.random() < redBias ? 'red' : 'blue';
-        var idx = Math.floor(Math.random() * 24) + 1;
-        var isSup = Math.random() < 0.08;
-        handleBoost('sim_' + team + '_' + idx, '#' + String(idx).padStart(2, '0'), team, isSup ? 5 : 1, isSup);
-      }, 140);
-    } else if (simTimer) {
-      clearInterval(simTimer);
-      simTimer = null;
+      var palette = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
+      simInterval = setInterval(function () {
+        var idx = Math.floor(Math.random() * 28) + 1;
+        var uid = 'sim_' + idx;
+        var tag = '#' + String(idx).padStart(2, '0');
+        var col = palette[idx % palette.length];
+        spawnProjectile(uid, tag, col, Math.floor(Math.random() * 5));
+      }, 150);
+    } else if (simInterval) {
+      clearInterval(simInterval);
+      simInterval = null;
     }
   });
 
   var qrCard = document.getElementById('qr-card');
-  qrCard.addEventListener('click', function () { qrCard.classList.toggle('large'); });
+  qrCard.addEventListener('click', function () {
+    qrCard.classList.toggle('large');
+  });
   var btnQr = document.getElementById('btn-qr');
   btnQr.addEventListener('click', function () {
     var hidden = qrCard.classList.toggle('hidden');
@@ -349,232 +340,227 @@
 
   var btnMute = document.getElementById('btn-mute');
   btnMute.addEventListener('click', function () {
-    var next = !audio.isMuted();
-    audio.setMuted(next);
+    var next = !stageAudio.isMuted();
+    stageAudio.setMuted(next);
     btnMute.classList.toggle('on', next);
     btnMute.textContent = next ? '已静音' : '音响';
   });
 
-  // 大屏左右半屏也可直接鼠标点击助威测试
-  canvas.addEventListener('pointerdown', function (ev) {
-    if (!started || roundOver) return;
-    audio.start();
-    var team = ev.clientX >= W * 0.5 ? 'red' : 'blue';
-    handleBoost('host_' + team, 'HOST', team, 2, false);
+  document.getElementById('btn-reset').addEventListener('click', function () {
+    wake = 0.04;
+    displayWake = 0.04;
+    bloomTimer = 0;
+    for (var i = 0; i < crownTargets.length; i++) crownTargets[i].energy = 0;
   });
 
-  // ==================== 60fps 渲染与音频动态控制 ====================
-  var bluePctEl = document.getElementById('blue-pct');
-  var redPctEl = document.getElementById('red-pct');
-  var barBlue = document.getElementById('bar-blue');
-  var barRed = document.getElementById('bar-red');
-  var barClash = document.getElementById('bar-clash');
-  var leadBadge = document.getElementById('lead-badge');
-  var timerEl = document.getElementById('duel-timer');
-
+  // ==================== 60fps 主渲染循环 ====================
+  var phaseEl = document.getElementById('wake-phase');
+  var pctEl = document.getElementById('wake-pct');
+  var fillEl = document.getElementById('wake-fill');
   var lastTs = performance.now();
+
   function frame(ts) {
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
     var tSec = ts * 0.001;
 
-    if (started && !roundOver) {
-      timeLeft = Math.max(0, timeLeft - dt);
-      // 极轻微的弹性回中（防止一队无人点后永远死锁在 94%，鼓励双方持续拉锯）
-      targetRedRatio += (0.5 - targetRedRatio) * dt * 0.06;
-      if (timeLeft <= 0) finishRound();
-    }
+    // 唤醒度极其缓慢地自然呼吸衰减（鼓励观众持续发射；满 100% 绽放后停留更久）
+    var decay = wake >= 0.92 ? 0.004 : 0.007;
+    wake = Math.max(0.04, wake - decay * dt);
+    displayWake += (wake - displayWake) * Math.min(1, dt * 4.5);
+    stageAudio.setEnergy(displayWake);
 
-    displayRedRatio += (targetRedRatio - displayRedRatio) * Math.min(1, dt * 6.5);
-    audio.setRedRatio(displayRedRatio);
+    if (displayWake >= 0.85) bloomTimer += dt;
+    else bloomTimer = Math.max(0, bloomTimer - dt * 2);
 
-    // 检测曲风主导权反超！
-    var newLeader = displayRedRatio > 0.54 ? 'red' : (displayRedRatio < 0.46 ? 'blue' : 'tie');
-    if (started && !roundOver && newLeader !== 'tie' && newLeader !== currentLeader) {
-      currentLeader = newLeader;
-      audio.playTakeover(newLeader);
-      showBanner(
-        newLeader === 'red' ? '❤️ 红队反超 · 赛博电音接管舞台！' : '💙 蓝队反超 · 星空古典接管舞台！',
-        newLeader
-      );
-    }
+    var pct = Math.round(displayWake * 100);
+    var ph = getPhaseInfo(displayWake);
+    pctEl.textContent = pct + '%';
+    fillEl.style.width = pct + '%';
+    phaseEl.textContent = ph.name;
+    phaseEl.classList.toggle('bloom', ph.bloom);
 
-    // 同步顶部比分板 UI
-    var redPct = Math.round(displayRedRatio * 100);
-    var bluePct = 100 - redPct;
-    bluePctEl.textContent = bluePct + '%';
-    redPctEl.textContent = redPct + '%';
-    barBlue.style.width = bluePct + '%';
-    barRed.style.width = redPct + '%';
-    barClash.style.left = bluePct + '%';
-    timerEl.textContent = Math.ceil(timeLeft) + 's';
+    // 1. 深空与极光星云背景
+    ctx.fillStyle = '#040610';
+    ctx.fillRect(0, 0, W, H);
 
-    if (displayRedRatio > 0.54) {
-      leadBadge.textContent = '🔥 当前主导曲风：赛博电音（CYBER ELECTRO）';
-      leadBadge.style.color = '#ff5c8a';
-    } else if (displayRedRatio < 0.46) {
-      leadBadge.textContent = '✨ 当前主导曲风：星空古典（CELESTIAL CLASSICAL）';
-      leadBadge.style.color = '#5ceeff';
+    var bgGlow = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.48, Math.max(W, H) * 0.65);
+    if (ph.bloom) {
+      bgGlow.addColorStop(0, 'rgba(255, 212, 121, 0.22)');
+      bgGlow.addColorStop(0.35, 'rgba(59, 240, 255, 0.16)');
+      bgGlow.addColorStop(0.7, 'rgba(130, 56, 200, 0.09)');
     } else {
-      leadBadge.textContent = '⚡ 势均力敌 · 古典与电音激烈交锋中';
-      leadBadge.style.color = '#ffd479';
+      bgGlow.addColorStop(0, 'rgba(59, 240, 255, ' + (0.06 + displayWake * 0.16).toFixed(3) + ')');
+      bgGlow.addColorStop(0.45, 'rgba(42, 34, 110, ' + (0.08 + displayWake * 0.12).toFixed(3) + ')');
     }
+    bgGlow.addColorStop(1, 'rgba(4, 6, 16, 0)');
+    ctx.fillStyle = bgGlow;
+    ctx.fillRect(0, 0, W, H);
 
-    // ==================== 绘制全景红蓝战线画布 ====================
-    var clashX = (1 - displayRedRatio) * W;
-    clashShake *= Math.exp(-dt * 12);
-    var sx = (Math.random() - 0.5) * clashShake;
-    var sy = (Math.random() - 0.5) * clashShake;
-
-    ctx.save();
-    ctx.translate(sx, sy);
-
-    // 左侧 💙 星空古典领地
-    var gBlue = ctx.createLinearGradient(0, 0, clashX, H);
-    gBlue.addColorStop(0, '#040b1f');
-    gBlue.addColorStop(0.6, '#071b3d');
-    gBlue.addColorStop(1, '#082c59');
-    ctx.fillStyle = gBlue;
-    ctx.fillRect(-20, -20, clashX + 20, H + 40);
-
-    // 右侧 ❤️ 赛博电音领地
-    var gRed = ctx.createLinearGradient(clashX, 0, W, H);
-    gRed.addColorStop(0, '#3a0720');
-    gRed.addColorStop(0.5, '#24051a');
-    gRed.addColorStop(1, '#0e0412');
-    ctx.fillStyle = gRed;
-    ctx.fillRect(clashX, -20, W - clashX + 20, H + 40);
-
-    // 左侧古典飘浮星尘光波
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, clashX, H);
-    ctx.clip();
-    for (var i = 0; i < 42; i++) {
-      var bx = ((i * 97 + tSec * 22) % Math.max(100, W));
-      var by = (Math.sin(i * 1.7 + tSec * 0.7) * 0.42 + 0.5) * H;
-      ctx.fillStyle = 'rgba(110, 235, 255, ' + (0.18 + 0.18 * Math.sin(tSec * 2 + i)).toFixed(2) + ')';
+    // 2. 闪烁星空
+    for (var si = 0; si < stars.length; si++) {
+      var st = stars[si];
+      var alpha = st.a * (0.55 + 0.45 * Math.sin(tSec * st.sp + st.ph));
+      ctx.fillStyle = 'rgba(220, 240, 255, ' + alpha.toFixed(3) + ')';
       ctx.beginPath();
-      ctx.arc(bx, by, 1.5 + (i % 3), 0, Math.PI * 2);
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
 
-    // 右侧电音赛博脉冲斜网格
+    // 3. 树冠背后神圣星环（随唤醒度展开旋转）
+    var ringR = Math.min(W, H) * (0.20 + displayWake * 0.11);
     ctx.save();
+    ctx.translate(W * 0.5, H * 0.44);
+    ctx.rotate(tSec * (0.08 + displayWake * 0.22));
+    ctx.strokeStyle = ph.bloom
+      ? 'rgba(255, 212, 121, 0.36)'
+      : ('rgba(59, 240, 255, ' + (0.08 + displayWake * 0.24).toFixed(3) + ')');
+    ctx.lineWidth = 1.5 + displayWake * 1.5;
+    ctx.setLineDash([12, 16]);
     ctx.beginPath();
-    ctx.rect(clashX, 0, W - clashX, H);
-    ctx.clip();
-    ctx.strokeStyle = 'rgba(255, 42, 109, 0.14)';
-    ctx.lineWidth = 1;
-    var gridGap = 48;
-    var offset = (tSec * 60) % gridGap;
-    for (var gx = clashX - offset; gx < W + gridGap; gx += gridGap) {
-      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-    }
-    for (var gy = offset; gy < H + gridGap; gy += gridGap) {
-      ctx.beginPath(); ctx.moveTo(clashX, gy); ctx.lineTo(W, gy); ctx.stroke();
-    }
-    ctx.restore();
-
-    // 中央「双面声波战线」动态波动光柱
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    var waveGlow = ctx.createLinearGradient(clashX - 80, 0, clashX + 80, 0);
-    waveGlow.addColorStop(0, 'rgba(0, 229, 255, 0)');
-    waveGlow.addColorStop(0.45, 'rgba(0, 229, 255, 0.35)');
-    waveGlow.addColorStop(0.5, 'rgba(255, 255, 255, 0.78)');
-    waveGlow.addColorStop(0.55, 'rgba(255, 42, 109, 0.35)');
-    waveGlow.addColorStop(1, 'rgba(255, 42, 109, 0)');
-    ctx.fillStyle = waveGlow;
-    ctx.fillRect(clashX - 80, 0, 160, H);
-
-    // 随节拍跳动的中央能量频谱线
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
-    ctx.shadowColor = displayRedRatio > 0.5 ? '#ff2a6d' : '#00e5ff';
-    ctx.shadowBlur = 22;
-    ctx.beginPath();
-    for (var wy = 0; wy <= H; wy += 16) {
-      var amp = 10 + Math.sin(wy * 0.025 + tSec * 8) * 10 + Math.cos(wy * 0.06 - tSec * 14) * 6 + clashShake * 0.9;
-      var wx = clashX + Math.sin(wy * 0.04 + tSec * 12) * amp;
-      if (wy === 0) ctx.moveTo(wx, wy);
-      else ctx.lineTo(wx, wy);
-    }
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
 
-    // 两侧巨型背景水印文字（强化视觉阵营感）
-    ctx.save();
-    ctx.font = '900 ' + Math.round(Math.min(W * 0.055, 68)) + 'px -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    if (clashX > W * 0.24) {
-      ctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
-      ctx.fillText('CLASSICAL', clashX * 0.5, H * 0.54);
-    }
-    if (W - clashX > W * 0.24) {
-      ctx.fillStyle = 'rgba(255, 42, 109, 0.16)';
-      ctx.fillText('ELECTRO', clashX + (W - clashX) * 0.5, H * 0.54);
-    }
-    ctx.restore();
+    // 4. 晶体「生命之树」分形枝干
+    ctx.lineCap = 'round';
+    var visibleDepth = 2 + displayWake * 3.5;
+    for (var bi = 0; bi < branches.length; bi++) {
+      var br = branches[bi];
+      br.glow = Math.max(0, br.glow - dt * 1.1);
+      var showK = Math.max(0.18, Math.min(1, visibleDepth - br.depth));
+      var lw = Math.max(1.2, (br.maxDepth - br.depth + 1) * 2.1);
 
-    // 冲向中央战线的观众能量光束（带编号！）
-    for (var bi = beams.length - 1; bi >= 0; bi--) {
-      var bm = beams[bi];
-      bm.tx = clashX;
-      bm.t += dt * bm.speed;
-      if (bm.t >= 1) {
-        spawnClashSparks(clashX, bm.ty, bm.color, bm.isSuper ? 22 : 7);
-        beams.splice(bi, 1);
+      ctx.strokeStyle = ph.bloom
+        ? ('rgba(255, 224, 152, ' + (0.35 + showK * 0.55).toFixed(2) + ')')
+        : ('rgba(' + Math.round(70 + br.glow * 185) + ', ' + Math.round(180 + displayWake * 65) + ', 255, ' + (0.24 + showK * 0.52 + br.glow * 0.35).toFixed(2) + ')');
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(br.x1, br.y1);
+      ctx.lineTo(br.x2, br.y2);
+      ctx.stroke();
+    }
+
+    // 5. 树冠发光星叶/花蕾（随唤醒度与光弹命中绽放）
+    for (var ci = 0; ci < crownTargets.length; ci++) {
+      var ct = crownTargets[ci];
+      ct.energy = Math.max(0, ct.energy - dt * 0.35);
+      var leafVis = Math.max(ct.energy, Math.max(0, (displayWake - 0.18) * 1.15));
+      if (leafVis <= 0.05) continue;
+      var rad = ct.size * (0.6 + leafVis * 1.15) * (0.9 + 0.1 * Math.sin(tSec * 3.2 + ci));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = ct.energy > 0.15 ? ct.color : (ph.bloom ? '#ffd479' : '#3bf0ff');
+      ctx.globalAlpha = Math.min(0.85, leafVis * 0.65);
+      ctx.beginPath();
+      ctx.arc(ct.x, ct.y, rad * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = Math.min(0.95, leafVis * 0.85);
+      ctx.beginPath();
+      ctx.arc(ct.x, ct.y, rad * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 6. 底部「全场观众星光席位弧线」
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.10, H * 0.91);
+    ctx.quadraticCurveTo(W * 0.5, H * 0.86, W * 0.90, H * 0.91);
+    ctx.stroke();
+
+    var seatKeys = Object.keys(seats);
+    for (var sk = 0; sk < seatKeys.length; sk++) {
+      var s = seats[seatKeys[sk]];
+      s.pulse = Math.max(0, s.pulse - dt * 2.4);
+      var sx = s.normX * W;
+      var sy = H * 0.91 - Math.sin(s.normX * Math.PI) * 26;
+      ctx.save();
+      ctx.fillStyle = s.color;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 12 + s.pulse * 16;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4 + s.pulse * 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 7. 飞向星树的彩色流星光弹（附带观众星标编号）
+    for (var pi = projectiles.length - 1; pi >= 0; pi--) {
+      var p = projectiles[pi];
+      p.t += dt * p.speed;
+      if (p.t >= 1) {
+        onProjectileHit(p);
+        projectiles.splice(pi, 1);
         continue;
       }
-      var curX = bm.sx + (bm.tx - bm.sx) * bm.t;
-      var curY = bm.sy + (bm.ty - bm.sy) * bm.t;
-      var tailT = Math.max(0, bm.t - (bm.isSuper ? 0.26 : 0.14));
-      var tailX = bm.sx + (bm.tx - bm.sx) * tailT;
-      var tailY = bm.sy + (bm.ty - bm.sy) * tailT;
+      var u = 1 - p.t;
+      var px = u * u * p.sx + 2 * u * p.t * p.cx + p.t * p.t * p.tx;
+      var py = u * u * p.sy + 2 * u * p.t * p.cy + p.t * p.t * p.ty;
+      p.trail.push({ x: px, y: py });
+      if (p.trail.length > 14) p.trail.shift();
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = bm.color;
-      ctx.shadowColor = bm.color;
-      ctx.shadowBlur = bm.isSuper ? 26 : 14;
-      ctx.lineWidth = bm.isSuper ? 10 : 4.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(tailX, tailY);
-      ctx.lineTo(curX, curY);
-      ctx.stroke();
-
+      for (var tr = 1; tr < p.trail.length; tr++) {
+        var frac = tr / p.trail.length;
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = frac * 0.8;
+        ctx.lineWidth = frac * 7;
+        ctx.beginPath();
+        ctx.moveTo(p.trail[tr - 1].x, p.trail[tr - 1].y);
+        ctx.lineTo(p.trail[tr].x, p.trail[tr].y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
       ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 18;
       ctx.beginPath();
-      ctx.arc(curX, curY, bm.isSuper ? 8 : 4.2, 0, Math.PI * 2);
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      ctx.font = (bm.isSuper ? '900 14px' : '700 11px') + ' -apple-system, sans-serif';
-      ctx.fillStyle = '#ffffff';
+      // 显示观众专属星标编号（让观众抬头一眼在大屏上看到自己的光弹！）
+      ctx.font = '700 11px -apple-system, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
       ctx.textAlign = 'center';
-      ctx.fillText(bm.isSuper ? ('⚡' + bm.tag) : bm.tag, curX, curY - 12);
+      ctx.fillText(p.tag, px, py - 12);
     }
 
-    // 战线撞击火花
-    for (var si = sparks.length - 1; si >= 0; si--) {
-      var sp = sparks[si];
-      sp.life += dt;
-      if (sp.life >= sp.maxLife) { sparks.splice(si, 1); continue; }
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      ctx.fillStyle = sp.color;
-      ctx.globalAlpha = 1 - sp.life / sp.maxLife;
+    // 8. 命中音浪涟漪与飘升花瓣
+    for (var ri = ripples.length - 1; ri >= 0; ri--) {
+      var rp = ripples[ri];
+      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 6.5);
+      rp.a -= dt * 1.9;
+      if (rp.a <= 0) { ripples.splice(ri, 1); continue; }
+      ctx.strokeStyle = rp.color;
+      ctx.globalAlpha = rp.a;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
-    ctx.restore();
+    for (var fi = petals.length - 1; fi >= 0; fi--) {
+      var pt = petals[fi];
+      pt.life += dt;
+      if (pt.life >= pt.maxLife) { petals.splice(fi, 1); continue; }
+      pt.x += pt.vx * dt + Math.sin(tSec * 2.5 + fi) * 18 * dt;
+      pt.y += pt.vy * dt;
+      var pa = 1 - pt.life / pt.maxLife;
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = pa * 0.85;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
 
   requestAnimationFrame(frame);
