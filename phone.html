@@ -31,8 +31,8 @@
 
     <div class="phone-sync-card">
       <div class="phone-sync-row">
-        <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.08em;">共创收集期 · 往树上丢音符</span>
-        <span>进度 <b id="sync-pct">0%</b></span>
+        <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.08em;">星光汇聚中 · 往树上丢音符与和弦</span>
+        <span id="sync-right">已汇聚 <b id="sync-pct">0 颗</b></span>
       </div>
       <div class="wake-bar"><div class="wake-fill" id="sync-fill"></div></div>
     </div>
@@ -96,7 +96,13 @@
     onMessage: function (topic, data) {
       if (topic === 'state' && data) {
         var w = Math.max(0, Math.min(100, data.wake || 0));
-        syncPct.textContent = w + '%';
+        if (data.mode === 'gathering') {
+          syncPct.textContent = (data.count || 0) + ' 颗';
+        } else if (data.mode === 'composing') {
+          syncPct.textContent = '合曲中';
+        } else {
+          syncPct.textContent = w + '%';
+        }
         syncFill.style.width = w + '%';
         if (data.phase) syncPhase.textContent = data.phase;
         bloomMode = !!data.bloom;

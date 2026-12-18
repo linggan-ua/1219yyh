@@ -21,13 +21,13 @@
 
     <div class="wake-panel">
       <div class="wake-row">
-        <span class="wake-phase" id="wake-phase">共创收集期 · 大家往树上丢音符与和弦</span>
-        <span class="wake-pct" id="wake-pct">0 / 16</span>
+        <span class="wake-phase" id="wake-phase">星光汇聚中 · 欢迎大家往树上输送音符与和弦</span>
+        <span class="wake-pct" id="wake-pct">0 颗</span>
       </div>
       <div class="wake-bar"><div class="wake-fill" id="wake-fill"></div></div>
       <div class="wake-milestones" id="chord-strip">
-        <span>和弦进行：D → A → Bm → G</span>
-        <span id="note-count-label">已收录 0 颗音符</span>
+        <span>当前和弦进行：D → A → Bm → G</span>
+        <span>按空格键或点右上角「合曲演奏」启奏终曲</span>
       </div>
     </div>
 
@@ -39,7 +39,7 @@
         <span>在线 <b id="online-count">0</b></span>
       </div>
       <div class="ctrl-bar">
-        <button type="button" class="ctrl-btn on" id="btn-symphony">诞生演奏</button>
+        <button type="button" class="ctrl-btn on" id="btn-symphony">合曲演奏 (Space)</button>
         <button type="button" class="ctrl-btn" id="btn-sim">模拟观众共创</button>
         <button type="button" class="ctrl-btn" id="btn-qr">隐藏码</button>
         <button type="button" class="ctrl-btn" id="btn-mute">音响</button>
@@ -97,10 +97,10 @@
   var currentChordColor = '#3bf0ff';
   var isBloom = false;      // 乐章 III 高潮盛放状态
   var symphProgress = 0;    // 完整交响演奏进度 (0..1)
-  var currentMovName = '共创收集期 · 大家往树上丢音符与和弦';
+  var currentMovName = '星光汇聚中 · 欢迎大家往树上输送音符与和弦';
   var totalContributions = 0;
   var chordCursor = 0;      // 观众抛和弦时轮流写入 0..3 小节
-  var autoTriggered = false;
+  var composingPhase = false; // 点击合曲后 1.6 秒“星光汇聚编曲”仪式感过渡
   var simRunning = false;
   var simInterval = null;
 
@@ -474,31 +474,46 @@
       if (d < 150) b.glow = Math.min(1, b.glow + (1 - d / 150) * 0.8);
     }
 
-    // 集满 16 个枝位后自动正式诞生并演奏完整四乐章交响曲！
-    if (stageAudio.getMode() === 'gathering' && !autoTriggered && getFilledSlotCount() >= 16) {
-      autoTriggered = true;
-      setTimeout(function () {
-        if (stageAudio.getMode() === 'gathering') triggerSymphonyNow();
-      }, 900);
-    }
+    // 收集阶段不自动抢跑播放交响曲，始终等待导播/主持人按「合曲演奏」或空格键统一启奏！
     updateHud();
   }
 
   function triggerSymphonyNow() {
+    if (composingPhase) return;
     document.getElementById('finale-banner').classList.remove('show');
     if (simRunning) toggleSim(false);
-    stageAudio.startSymphony();
+
+    // 1.6 秒「汇聚全场音符与和弦 · 正在生成今晚乐章」仪式感过渡，随后隆重开演
+    composingPhase = true;
+    currentMovName = '正在将全场音符与和弦编织为完整乐曲…';
     updateHud();
+
+    // 树冠与树根所有星果同时爆亮脉冲并向树心绽放涟漪
+    for (var i = 0; i < 16; i++) {
+      slotNodes[i].pulse = 1.0;
+      ripples.push({ x: slotNodes[i].x, y: slotNodes[i].y, r: 8, maxR: 70, color: '#ffd479', a: 0.9 });
+      spawnPetals(slotNodes[i].x, slotNodes[i].y, '#ffd479', 3);
+    }
+    for (var c = 0; c < 4; c++) {
+      chordNodes[c].pulse = 1.0;
+      ripples.push({ x: chordNodes[c].x, y: chordNodes[c].y, r: 12, maxR: 95, color: '#3bf0ff', a: 0.95 });
+    }
+
+    setTimeout(function () {
+      composingPhase = false;
+      stageAudio.startSymphony();
+      updateHud();
+    }, 1600);
   }
 
   function resetAll() {
     document.getElementById('finale-banner').classList.remove('show');
     if (simRunning) toggleSim(false);
-    autoTriggered = false;
+    composingPhase = false;
     totalContributions = 0;
     isBloom = false;
     symphProgress = 0;
-    currentMovName = '共创收集期 · 大家往树上丢音符与和弦';
+    currentMovName = '星光汇聚中 · 欢迎大家往树上输送音符与和弦';
     for (var i = 0; i < 16; i++) { slotNodes[i].note = null; slotNodes[i].pulse = 0; }
     stageAudio.resetTree();
     updateHud();
@@ -512,12 +527,16 @@
 
   function updateHud() {
     var mode = stageAudio.getMode();
-    var filled = getFilledSlotCount();
     var chText = stageAudio.getChordSlots().map(function (id) {
       return stageAudio.CHORD_LIBRARY[id].code;
     }).join(' → ');
 
-    if (mode === 'symphony') {
+    if (composingPhase) {
+      phaseEl.textContent = '星光汇聚编曲中 · 今晚专属乐章即将启奏…';
+      phaseEl.classList.add('bloom');
+      pctEl.textContent = '合曲中';
+      fillEl.style.width = '100%';
+    } else if (mode === 'symphony') {
       var p = Math.round(symphProgress * 100);
       phaseEl.textContent = currentMovName;
       phaseEl.classList.toggle('bloom', isBloom);
@@ -529,13 +548,17 @@
       pctEl.textContent = '100%';
       fillEl.style.width = '100%';
     } else {
-      phaseEl.textContent = '共创收集期 · 大家往树上丢音符与和弦';
+      var onlineN = Object.keys(seats).length;
+      phaseEl.textContent = '星光汇聚中 · 欢迎大家往树上输送音符与和弦';
       phaseEl.classList.remove('bloom');
-      pctEl.textContent = filled + ' / 16 枝位';
-      fillEl.style.width = Math.round((filled / 16) * 100) + '%';
+      pctEl.textContent = totalContributions + ' 颗';
+      // 柔和展示树冠丰盈度（可持续累加不封顶）
+      fillEl.style.width = Math.min(100, Math.round((totalContributions / 24) * 100)) + '%';
+      chordStrip.innerHTML = '<span>当前和弦进行：' + chText + '</span><span>已汇聚 ' + onlineN + ' 位观众 · 按 Space 键合曲演奏</span>';
+      return;
     }
 
-    chordStrip.innerHTML = '<span>当前和弦进行：' + chText + '</span><span>已收录 ' + totalContributions + ' 颗星光音符</span>';
+    chordStrip.innerHTML = '<span>当前和弦进行：' + chText + '</span><span>共汇聚 ' + totalContributions + ' 颗星光音符与和弦</span>';
   }
 
   var netDot = document.getElementById('net-dot');
@@ -574,12 +597,13 @@
     document.getElementById('online-count').textContent = String(onlineCount);
 
     var mode = stageAudio.getMode();
-    var pct = mode === 'symphony' ? Math.round(symphProgress * 100) : (mode === 'finale' ? 100 : Math.round((getFilledSlotCount() / 16) * 100));
+    var pct = mode === 'symphony' ? Math.round(symphProgress * 100) : (mode === 'finale' || composingPhase ? 100 : Math.min(100, Math.round((totalContributions / 24) * 100)));
     net.publish('state', {
-      mode: mode,
+      mode: composingPhase ? 'composing' : mode,
       wake: pct,
+      count: totalContributions,
       phase: phaseEl.textContent,
-      bloom: isBloom || mode === 'finale',
+      bloom: isBloom || mode === 'finale' || composingPhase,
       online: onlineCount,
       chords: stageAudio.getChordSlots().map(function (id) { return stageAudio.CHORD_LIBRARY[id].code; }).join(' · ')
     });
@@ -594,6 +618,16 @@
   document.getElementById('btn-symphony').addEventListener('click', function () {
     stageAudio.start();
     triggerSymphonyNow();
+  });
+
+  // 舞台导播键盘盲操：按 Space（空格键）随时一键启奏完整交响曲
+  window.addEventListener('keydown', function (ev) {
+    if (ev.code === 'Space' && !ev.repeat) {
+      ev.preventDefault();
+      document.getElementById('stage-mask').classList.add('hidden');
+      stageAudio.start();
+      triggerSymphonyNow();
+    }
   });
 
   document.getElementById('btn-replay-symph').addEventListener('click', function () {
