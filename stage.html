@@ -421,7 +421,7 @@
     return n;
   }
 
-  function launchNoteProjectile(uid, tag, color, lane) {
+  function launchNoteProjectile(uid, tag, color, lane, visual) {
     var seat = touchSeat(uid, tag, color);
     var sx = seat.normX * W;
     var sy = H * 0.91 - Math.sin(seat.normX * Math.PI) * 24;
@@ -429,9 +429,11 @@
     var target = slotNodes[targetSlot];
     var cx = (sx + target.x) * 0.5 + (Math.random() - 0.5) * 120;
     var cy = Math.min(sy, target.y) - 70 - Math.random() * 60;
+    var vis = visual || (Math.random() < 0.45 ? 'sun' : 'droplet');
 
     projectiles.push({
       kind: 'note',
+      visual: vis,
       sx: sx, sy: sy, cx: cx, cy: cy,
       tx: target.x, ty: target.y,
       slotIdx: targetSlot,
@@ -444,7 +446,7 @@
     });
   }
 
-  function launchChordProjectile(uid, tag, color, chordId) {
+  function launchChordProjectile(uid, tag, color, chordId, visual) {
     var seat = touchSeat(uid, tag, color);
     var cId = ((chordId || 0) % 4 + 4) % 4;
     var chordObj = stageAudio.CHORD_LIBRARY[cId];
@@ -455,16 +457,18 @@
     var sy = H * 0.91 - Math.sin(seat.normX * Math.PI) * 24;
     var cx = (sx + target.x) * 0.5;
     var cy = Math.min(sy, target.y) - 110;
+    var vis = visual || (Math.random() < 0.50 ? 'sun' : 'droplet');
 
     projectiles.push({
       kind: 'chord',
+      visual: vis,
       sx: sx, sy: sy, cx: cx, cy: cy,
       tx: target.x, ty: target.y,
       barIdx: barIdx,
       chordId: cId,
       color: chordObj.color,
       tag: seat.tag,
-      label: chordObj.code + ' 阳光',
+      label: chordObj.code + ' 和弦',
       t: 0, speed: 0.62,
       trail: []
     });
@@ -579,7 +583,7 @@
       var onlineN = Object.keys(seats).length;
       phaseEl.textContent = '星光汇聚中 · 欢迎大家往树上输送音符与和弦';
       phaseEl.classList.remove('bloom');
-      pctEl.textContent = st.chords + ' 阳光 · ' + st.notes + ' 雨露';
+      pctEl.textContent = st.chords + ' 和弦 · ' + st.notes + ' 音符';
       fillEl.style.width = Math.min(100, Math.round(growthTarget * 100)) + '%';
       chordStrip.innerHTML = '<span>已收录和弦序列：' + chText + '</span><span>已汇聚 ' + onlineN + ' 位观众 · 按 Space 键合曲演奏</span>';
       return;
@@ -603,9 +607,9 @@
         touchSeat(data.uid || 'anon', data.tag, data.color);
       } else if (topic === 'shoot') {
         if (data.kind === 'chord') {
-          launchChordProjectile(data.uid || 'anon', data.tag, data.color, data.chordId || 0);
+          launchChordProjectile(data.uid || 'anon', data.tag, data.color, data.chordId || 0, data.visual);
         } else {
-          launchNoteProjectile(data.uid || 'anon', data.tag, data.color, data.lane || 0);
+          launchNoteProjectile(data.uid || 'anon', data.tag, data.color, data.lane || 0, data.visual);
         }
       }
     }
@@ -1272,7 +1276,7 @@
       }
       ctx.restore();
 
-      if (p.kind === 'chord') {
+      if (p.visual === 'sun') {
         drawSunOrb(px, py, 16, p.color, tSec);
       } else {
         drawDroplet(px, py, flyAngle, 14.5, p.color);

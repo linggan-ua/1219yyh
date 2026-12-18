@@ -43,7 +43,7 @@
     <div class="lane-labels">
       <span>D5</span><span>E5</span><span>F#5</span><span>A5</span><span>B5</span>
     </div>
-    <div class="phone-tip">轻点或上划浇灌「音符雨露」 · 点击下方抛洒「和弦阳光」</div>
+    <div class="phone-tip">轻点/上划丢音符 · 点击下方抛和弦 · 随机化作雨露与阳光</div>
     <div class="chord-dock" id="chord-dock">
       <button type="button" class="chord-btn" data-chord="0" style="--cc:#3bf0ff"><b>D</b><small>晴空</small></button>
       <button type="button" class="chord-btn" data-chord="1" style="--cc:#ffd479"><b>A</b><small>星光</small></button>
@@ -155,12 +155,14 @@
 
     var lane = Math.max(0, Math.min(4, Math.floor((clientX / W) * 5)));
     laneGlow[lane] = 1.0;
+    var vis = Math.random() < 0.45 ? 'sun' : 'droplet';
 
     phoneAudio.playNoteThrow(lane, bloomMode);
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
 
     net.publish('shoot', {
       kind: 'note',
+      visual: vis,
       uid: uid,
       tag: myTag,
       color: myColor,
@@ -169,12 +171,12 @@
 
     var laneX = (lane + 0.5) * (W / 5);
     orbs.push({
-      kind: 'note',
+      visual: vis,
       x: laneX,
       y: Math.max(H * 0.30, clientY),
       vy: -680 - Math.random() * 140,
-      r: 14.5,
-      color: bloomMode ? '#ffd479' : myColor,
+      r: vis === 'sun' ? 15.5 : 14.5,
+      color: vis === 'sun' ? '#ffd479' : (bloomMode ? '#ffd479' : myColor),
       trail: []
     });
     rings.push({ x: laneX, y: clientY, r: 8, a: 0.9, color: myColor });
@@ -182,11 +184,13 @@
 
   function fireChordCluster(chordId, originX, originY) {
     var ch = phoneAudio.CHORD_LIBRARY[chordId % 4];
+    var vis = Math.random() < 0.50 ? 'sun' : 'droplet';
     phoneAudio.playChordThrow(chordId);
     if (navigator.vibrate) { try { navigator.vibrate([12, 24, 16]); } catch (e) {} }
 
     net.publish('shoot', {
       kind: 'chord',
+      visual: vis,
       uid: uid,
       tag: myTag,
       color: ch.color,
@@ -194,12 +198,12 @@
     });
 
     orbs.push({
-      kind: 'chord',
+      visual: vis,
       x: originX,
       y: originY - 24,
       vy: -650,
       r: 16,
-      color: ch.color,
+      color: vis === 'sun' ? '#ffd479' : ch.color,
       trail: []
     });
     rings.push({ x: originX, y: originY, r: 14, a: 1.0, color: ch.color });
@@ -303,7 +307,7 @@
       ctx.globalAlpha = 1;
       ctx.shadowColor = o.color;
       ctx.shadowBlur = 22;
-      if (o.kind === 'chord') {
+      if (o.visual === 'sun') {
         // 灿烂 12 道射线小太阳
         ctx.translate(o.x, o.y);
         ctx.rotate(ts * 0.0025);
