@@ -450,16 +450,17 @@
       var isChorus = (sec === 'B');
       var isOutro = (sec === 'Outro');
 
+      var hasCrowdChords = crowdChords.length > 0;
       var movName = sec === 'A'
-        ? ('I · 初心前奏（' + chordItem.tag + ' · ' + chordObj.code + ' 和弦）')
+        ? (hasCrowdChords ? ('I · 初心前奏（' + chordItem.tag + ' · ' + chordObj.code + ' 和弦）') : 'I · 初心前奏（钢琴温柔陈述）')
         : (sec === 'A2'
-          ? ('II · 枝叶舒展（流动竖琴变奏 · ' + chordObj.code + '）')
+          ? (hasCrowdChords ? ('II · 枝叶舒展（流动竖琴变奏 · ' + chordObj.code + '）') : 'II · 枝叶舒展（流动竖琴变奏）')
           : (sec === 'B'
-            ? ('III · 初次昂扬（重组和弦 · ' + chordObj.code + ' 副歌）')
+            ? (hasCrowdChords ? ('III · 初次昂扬（重组和弦 · ' + chordObj.code + ' 副歌）') : 'III · 初次昂扬（副歌绽放）')
             : (sec === 'Bridge'
-              ? ('IV · 星空换气（钢片琴清透间奏 · ' + chordObj.code + '）')
+              ? 'IV · 星空换气（钢片琴清透间奏）'
               : (sec === 'C'
-                ? ('V · 生命终极绽放（史诗高潮 · ' + chordObj.code + '）')
+                ? 'V · 生命终极绽放（史诗高潮）'
                 : 'VI · 星海余韵（温柔渐弱收尾）'))));
 
       var hTime = t + (Math.random() - 0.5) * 0.012;
