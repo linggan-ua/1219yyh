@@ -1,12 +1,12 @@
 /**
- * 《音浪星树 v3》纯观众共创钢琴与竖琴室内乐引擎（零预制旋律 · 零刺耳弦乐）
- * - 音色美学：100% 纯净温暖的音乐厅三角大钢琴 + 钢片琴 (Celesta) + 柔和正弦暖低音 + 立体声音乐厅混响
- *   （彻底移除所有 sawtooth 锯齿波弦乐，彻底告别吵闹电子感！）
- * - 真正的「把大家丢上去的音符与和弦做成一首曲子」：
- *   1) 完整收录观众抛射的真实和弦序列 (crowdChords) 与真实音符序列 (crowdNotes)，按投喂顺序谱成专属乐谱；
- *   2) 左手钢琴严格按大家丢上去的真实和弦序列弹奏温柔分解和弦，右手钢琴严格按大家丢上去的真实音符序列演奏主旋律；
- *   3) 启奏后自动演进三段音乐厅编排（纯净钢琴独奏 -> 流动竖琴二重奏 -> 高八度钢片琴星光变奏与温柔尾声），
- *      整曲约 1 分 30 秒，每一颗和弦与音符都真正来自现场观众！
+ * 《音浪星树 v4》动态电影配乐级观众共创交响引擎（零刺耳锯齿 · 强动态起伏 · 无重复乐句）
+ * - 32 小节完整六段式作曲结构（约 1 分 20 秒，前摇精炼、高潮昂扬不吵、尾声温柔渐弱）：
+ *     A      (小节 0..3,  ~9s) : 初心前奏 · 精炼温暖独奏钢琴（陈述大家丢上去的原始和弦与音符）
+ *     A'     (小节 4..7,  ~10s): 流动生长 · 八分流水竖琴 + 圆润低音，音符动机开始变奏发展
+ *     B      (小节 8..15, ~19s): 昂扬副歌 · 重组观众和弦序列 + 温暖电影定音鼓 + 圆号质感柔和厚声部 + 高音区抬升
+ *     Bridge (小节 16..19,~10s): 星空换气 · 鼓点骤停，晶莹钢片琴跨八度新乐句打破听感疲劳
+ *     C      (小节 20..27,~19s): 终极高潮 · 慷慨激昂全编制爆发（澎湃定音鼓 + 双八度强奏钢琴 + 钢片琴 + 宽广温润合唱垫底，绝不刺耳！）
+ *     Outro  (小节 28..31,~12s): 温柔落幕 · 编制逐层退去，慢慢温柔回归独奏钢琴收束在悠长主和弦
  */
 (function () {
   'use strict';
@@ -15,11 +15,24 @@
     return 440 * Math.pow(2, (midi - 69) / 12);
   }
 
-  // D 大调纯净五声音阶（5 条手机星轨，任意组合 100% 和谐如久石让钢琴曲）
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function shuffleCopy(arr) {
+    var out = arr.slice();
+    for (var i = out.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+    }
+    return out;
+  }
+
+  // D 大调纯净五声音阶（任意组合 100% 和谐悦耳）
   var PENTA_MIDIS = [74, 76, 78, 81, 83]; // D5, E5, F#5, A5, B5
   var PENTA_NAMES = ['D5', 'E5', 'F#5', 'A5', 'B5'];
 
-  // 4 种观众可抛射的和弦星团（温暖宽广的钢琴开放排列 voicing + 电影感 Add9 色彩音）
+  // 4 种观众可抛射的和弦星团（开放钢琴排列 + 电影感 Add9）
   var CHORD_LIBRARY = [
     { id: 0, code: 'D',  label: 'D 晴空',  color: '#3bf0ff', bass: 50, notes: [62, 66, 69, 74], add9: 76 },
     { id: 1, code: 'A',  label: 'A 星光',  color: '#ffd479', bass: 45, notes: [57, 61, 64, 69], add9: 71 },
@@ -27,40 +40,37 @@
     { id: 3, code: 'G',  label: 'G 暖风',  color: '#ff4fa3', bass: 43, notes: [55, 59, 62, 67], add9: 69 }
   ];
 
-  // 优美的真实钢琴乐句节奏型（0..7 为小节内八分音符槽位，带抒情留白与切分呼吸感）
-  var MELODY_RHYTHMS = [
-    [0, 2, 4, 6],       // 温柔均匀叙事
-    [0, 3, 4, 6],       // 附点抒情切分（极有电影配乐感）
-    [0, 2, 4],          // 尾拍留白呼吸
-    [0, 2, 3, 5, 6],    // 灵动流动连音
-    [0, 4, 6],          // 宽广长音抒情
-    [0, 2, 5, 6]        // 轻盈延后呼应
+  // 不同段落专属的鲜明乐句节奏池（彻底杜绝一直重复同一句！）
+  var RHYTHM_GENTLE = [
+    [0, 3, 6],
+    [0, 2, 5],
+    [0, 4, 6],
+    [0, 2, 4]
+  ];
+  var RHYTHM_SOARING = [
+    [0, 2, 3, 5, 6],     // 昂扬推进切分
+    [0, 1, 3, 4, 6, 7],  // 慷慨饱满连奏
+    [0, 2, 4, 5, 7],     // 跃动上行副歌
+    [0, 3, 4, 6, 7]      // 宏大史诗附点
+  ];
+  var RHYTHM_BRIDGE = [
+    [0, 3, 5],
+    [1, 4, 6],
+    [0, 2, 6]
   ];
 
-  // 4 套左手流动钢琴/竖琴分解和弦型
   var ARP_PATTERNS = [
-    [0, 1, 2, 3, 2, 1, 2, 3], // 流水波浪
-    [0, 2, 1, 3, 2, 3, 1, 2], // 交织星网
-    [0, 1, 2, 1, 3, 2, 1, 2], // 抒情钟摆
-    [0, 2, 3, 2, 0, 1, 2, 3]  // 宽广上行
+    [0, 1, 2, 3, 2, 1, 2, 3],
+    [0, 2, 1, 3, 2, 3, 1, 2],
+    [0, 1, 3, 2, 0, 2, 3, 1],
+    [0, 2, 3, 1, 2, 3, 2, 1]
   ];
-
-  // 3 套现场即兴编曲气质（每次合曲随机抽取其一，同谱也能演活不同意境）
-  var SYMPH_STYLES = [
-    { name: '星海流水', bpm: 92, graceProb: 0.24, add9Prob: 0.38 },
-    { name: '晨光叙事', bpm: 86, graceProb: 0.30, add9Prob: 0.45 },
-    { name: '星空摇篮', bpm: 96, graceProb: 0.18, add9Prob: 0.30 }
-  ];
-
-  function pick(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
-  }
 
   function createHallReverb(ctx, dest, wetVal) {
     var dL = ctx.createDelay(1.0);
     var dR = ctx.createDelay(1.0);
-    dL.delayTime.value = 0.24;
-    dR.delayTime.value = 0.36;
+    dL.delayTime.value = 0.23;
+    dR.delayTime.value = 0.345;
 
     var fbL = ctx.createGain();
     var fbR = ctx.createGain();
@@ -69,7 +79,7 @@
 
     var damp = ctx.createBiquadFilter();
     damp.type = 'lowpass';
-    damp.frequency.value = 2200;
+    damp.frequency.value = 2400;
 
     var wet = ctx.createGain();
     wet.gain.value = wetVal;
@@ -89,41 +99,37 @@
     return send;
   }
 
-  /** ==================== 舞台大屏：观众共创钢琴室内乐引擎 ==================== */
+  /** ==================== 舞台大屏：动态电影配乐级观众共创引擎 ==================== */
   function createStageSymphony(callbacks) {
     callbacks = callbacks || {};
     var ctx = null;
     var master = null;
     var bus = null;
     var reverbSend = null;
+    var noiseBuf = null;
     var muted = false;
     var running = false;
     var timer = null;
 
-    var bpm = 92;                   // 舒缓优雅的音乐厅钢琴速度
-    var beatDur = 60 / bpm;         // 1 拍 ≈ 0.652s
-    var stepDur = beatDur * 0.5;    // 1 个八分音符 ≈ 0.326s
+    var bpm = 100;
+    var beatDur = 60 / bpm;      // 0.60s
+    var stepDur = beatDur * 0.5; // 0.30s，1小节 2.4s，32小节 ≈ 77s + 尾音 ≈ 82s！
 
-    var mode = 'gathering'; // 'gathering' | 'symphony' | 'finale'
+    var mode = 'gathering';
     var nextStepTime = 0;
     var gatherSlot = 0;
 
-    // 真实收录全场观众抛射的「和弦历史队列」与「音符历史队列」（绝不丢弃、绝不预制！）
-    var crowdChords = [];   // [{ chordId, tag, color }]
-    var crowdNotes = [];    // [{ midi, name, slot16, tag, color }]
-    var displayChord4 = [0, 1, 2, 3]; // 树根 4 颗星核展示最近 4 颗和弦
+    var crowdChords = [];
+    var crowdNotes = [];
+    var displayChord4 = [0, 1, 2, 3];
     var noteSlots = [];
     for (var i = 0; i < 16; i++) noteSlots.push([]);
 
-    // 合曲演奏状态（动态由大家真实投喂的和弦与音符生成完整乐谱 + 有机随机编排）
-    var scoreChords = [];
-    var scoreNotes = [];
-    var barPlans = [];
-    var currentStyle = SYMPH_STYLES[0];
-    var melCursor = 0;
+    // 动态编译出的 32 小节专属交响总谱（每小节都有独立的和弦、变奏旋律与节奏计划！）
+    var symphBars = [];
     var symphBar = 0;
     var symphSub = 0;
-    var totalSymphBars = 36;
+    var TOTAL_BARS = 32;
 
     function init() {
       var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -131,9 +137,9 @@
       if (!ctx || ctx.state === 'closed') {
         ctx = new Ctx();
         var comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -16;
-        comp.knee.value = 20;
-        comp.ratio.value = 3;
+        comp.threshold.value = -14;
+        comp.knee.value = 18;
+        comp.ratio.value = 3.5;
 
         master = ctx.createGain();
         master.gain.value = muted ? 0.0001 : 0.94;
@@ -145,15 +151,19 @@
         bus.connect(comp);
 
         reverbSend = createHallReverb(ctx, comp, 0.34);
+
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
       }
       if (ctx.state === 'suspended') ctx.resume().catch(function () {});
       return ctx;
     }
 
-    // ---------- 纯净音乐厅乐器（零锯齿波！100% 温暖通透） ----------
+    // ---------- 音乐厅乐器组（绝无刺耳锯齿波！温暖、饱满、昂扬却清澈） ----------
 
-    /** 1. 音乐厅三角大钢琴（柔和正弦基音 + 温暖三角泛音 + 自然击弦衰减） */
-    function playGrandPiano(midi, t, dur, vol) {
+    /** 1. 音乐厅三角大钢琴（支持温柔/强奏动态音色亮度） */
+    function playGrandPiano(midi, t, dur, vol, bright) {
       var freq = mtof(midi);
 
       var o1 = ctx.createOscillator();
@@ -164,25 +174,25 @@
       o2.type = 'triangle';
       o2.frequency.setValueAtTime(freq * 2, t);
       var g2 = ctx.createGain();
-      g2.gain.setValueAtTime(0.24, t);
+      g2.gain.setValueAtTime(bright ? 0.32 : 0.20, t);
       g2.gain.exponentialRampToValueAtTime(0.02, t + Math.min(0.45, dur));
 
       var o3 = ctx.createOscillator();
       o3.type = 'sine';
       o3.frequency.setValueAtTime(freq * 3, t);
       var g3 = ctx.createGain();
-      g3.gain.setValueAtTime(0.06, t);
-      g3.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      g3.gain.setValueAtTime(bright ? 0.09 : 0.04, t);
+      g3.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
 
       var flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(2600, t);
-      flt.frequency.exponentialRampToValueAtTime(820, t + dur);
+      flt.frequency.setValueAtTime(bright ? 3600 : 2200, t);
+      flt.frequency.exponentialRampToValueAtTime(850, t + dur);
 
       var env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vol, t + 0.012);
-      env.gain.exponentialRampToValueAtTime(vol * 0.32, t + Math.min(0.55, dur * 0.45));
+      env.gain.linearRampToValueAtTime(vol, t + 0.01);
+      env.gain.exponentialRampToValueAtTime(vol * 0.36, t + Math.min(0.50, dur * 0.45));
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       o1.connect(flt);
@@ -197,7 +207,7 @@
       o3.start(t); o3.stop(t + dur + 0.05);
     }
 
-    /** 2. 晶莹钢片琴 / 星光竖琴 (Celesta，纯正弦泛音，像星尘般清澈) */
+    /** 2. 璀璨钢片琴 / 星光竖琴 (Celesta) */
     function playCelesta(midi, t, dur, vol) {
       var freq = mtof(midi);
       var o = ctx.createOscillator();
@@ -208,11 +218,11 @@
       oHi.type = 'sine';
       oHi.frequency.setValueAtTime(freq * 2, t);
       var gHi = ctx.createGain();
-      gHi.gain.value = 0.14;
+      gHi.gain.value = 0.16;
 
       var env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vol, t + 0.008);
+      env.gain.linearRampToValueAtTime(vol, t + 0.007);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       o.connect(env);
@@ -224,7 +234,38 @@
       oHi.start(t); oHi.stop(t + dur + 0.04);
     }
 
-    /** 3. 圆润暖低音（纯正弦 + 柔和低通，像大钢琴低音区，绝不嗡嗡吵闹） */
+    /** 3. 温润圆号/电影交响合声（纯正弦+低通三角波，厚实昂扬却绝对不吵！） */
+    function playWarmBrassChoir(chordObj, t, dur, vol) {
+      var flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(980, t);
+      flt.frequency.linearRampToValueAtTime(1450, t + dur * 0.45);
+      flt.frequency.exponentialRampToValueAtTime(620, t + dur);
+
+      var env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(vol, t + 0.28);
+      env.gain.setValueAtTime(vol * 0.88, t + dur * 0.68);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+      flt.connect(env);
+      env.connect(bus);
+      env.connect(reverbSend);
+
+      // 只取根音高八度 + 五音 + 三音，极度干净温暖
+      var tones = [chordObj.notes[0], chordObj.notes[1], chordObj.notes[2]];
+      for (var i = 0; i < tones.length; i++) {
+        var o = ctx.createOscillator();
+        o.type = i === 0 ? 'triangle' : 'sine';
+        o.frequency.setValueAtTime(mtof(tones[i]), t);
+        o.detune.setValueAtTime((i - 1) * 4, t);
+        o.connect(flt);
+        o.start(t);
+        o.stop(t + dur + 0.05);
+      }
+    }
+
+    /** 4. 浑厚圆润低音（纯正弦+微三角泛音，像钢琴极低音区） */
     function playWarmBass(midi, t, dur, vol) {
       var freq = mtof(midi);
       var o = ctx.createOscillator();
@@ -235,31 +276,62 @@
       oOct.type = 'triangle';
       oOct.frequency.setValueAtTime(freq * 2, t);
       var gOct = ctx.createGain();
-      gOct.gain.value = 0.16;
+      gOct.gain.value = 0.15;
 
       var env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vol, t + 0.04);
-      env.gain.exponentialRampToValueAtTime(vol * 0.4, t + dur * 0.55);
+      env.gain.linearRampToValueAtTime(vol, t + 0.03);
+      env.gain.exponentialRampToValueAtTime(vol * 0.42, t + dur * 0.55);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       o.connect(env);
       oOct.connect(gOct); gOct.connect(env);
       env.connect(bus);
-
       o.start(t); o.stop(t + dur + 0.05);
       oOct.start(t); oOct.stop(t + dur + 0.05);
     }
 
-    /** 4. 柔和左手钢琴滚动和弦（Rolled Piano Chord，将观众丢上去的和弦弹出温润呼吸感！） */
-    function playRolledChord(chordObj, t, dur, vol) {
-      playWarmBass(chordObj.bass, t, dur, vol * 1.15);
+    /** 5. 电影感深沉定音鼓（Warm Timpani / Orchestral Kick，澎湃昂扬绝不刺耳） */
+    function playTimpani(bassMidi, t, vol) {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = 'sine';
+      var baseHz = Math.max(55, Math.min(110, mtof(bassMidi - 12)));
+      o.frequency.setValueAtTime(baseHz * 2.1, t);
+      o.frequency.exponentialRampToValueAtTime(baseHz, t + 0.09);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+      o.connect(g);
+      g.connect(bus);
+      g.connect(reverbSend);
+      o.start(t);
+      o.stop(t + 0.36);
+    }
+
+    /** 6. 轻盈交响沙锤/星尘推进律动 */
+    function playSoftShaker(t, vol) {
+      if (!noiseBuf) return;
+      var n = ctx.createBufferSource();
+      n.buffer = noiseBuf;
+      var flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.value = 5400;
+      flt.Q.value = 1.8;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+      n.connect(flt); flt.connect(g); g.connect(bus);
+      n.start(t); n.stop(t + 0.06);
+    }
+
+    function playRolledChord(chordObj, t, dur, vol, bright) {
+      playWarmBass(chordObj.bass, t, dur, vol * 1.25);
       for (var i = 0; i < chordObj.notes.length; i++) {
-        playGrandPiano(chordObj.notes[i], t + i * 0.032, dur * 0.92, vol * 0.62);
+        playGrandPiano(chordObj.notes[i], t + i * 0.026, dur * 0.92, vol * 0.62, bright);
       }
     }
 
-    /** 收集期：安静清澈，仅扫过大家刚挂在树上的音符果轻轻回响 */
+    /** 收集期：安静清澈，只轻弹大家挂在树上的钢琴星音 */
     function renderGatherStep(slot16, t) {
       var bar4 = Math.floor(slot16 / 4);
       var chordObj = CHORD_LIBRARY[displayChord4[bar4] % CHORD_LIBRARY.length];
@@ -267,8 +339,7 @@
       var hasCrowd = list && list.length > 0;
 
       if (hasCrowd) {
-        var topNote = list[list.length - 1];
-        playGrandPiano(topNote.midi, t, beatDur * 1.8, 0.18);
+        playGrandPiano(list[list.length - 1].midi, t, beatDur * 1.6, 0.17, false);
       }
 
       if (callbacks.onScanStep) {
@@ -286,139 +357,210 @@
     }
 
     /**
-     * 把全场观众丢上去的所有和弦与音符，编译成今晚独一无二的完整乐谱：
-     * - 左手和声进行 = 100% 按观众丢上去的和弦顺序排列！
-     * - 右手主旋律   = 100% 按观众丢上去的音符顺序连成动人乐句！
+     * 核心作曲编排器：
+     * - 从观众真实丢上去的和弦与音符池里，为 6 个不同情绪段落分别合成**绝不重复**的和弦进行与变奏乐句！
      */
-    function compileCrowdScore() {
-      // 1. 提取观众真实丢上去的和弦序列（如果观众一个和弦都没丢，才回退用最近显示的和弦）
-      if (crowdChords.length > 0) {
-        scoreChords = crowdChords.slice();
-      } else {
-        scoreChords = displayChord4.map(function (id) {
-          return { chordId: id, tag: '树根', color: CHORD_LIBRARY[id].color };
-        });
-      }
+    function compileCrowdSymphony() {
+      var baseChords = crowdChords.length > 0
+        ? crowdChords.slice()
+        : displayChord4.map(function (id) { return { chordId: id, tag: '树根', color: CHORD_LIBRARY[id].color }; });
 
-      // 2. 提取观众真实丢上去的音符序列（若为空，则从大家丢的和弦里优雅分解出旋律）
-      if (crowdNotes.length > 0) {
-        scoreNotes = crowdNotes.slice();
-      } else {
-        scoreNotes = [];
-        for (var i = 0; i < scoreChords.length; i++) {
-          var ch = CHORD_LIBRARY[scoreChords[i].chordId];
-          scoreNotes.push({ midi: ch.notes[2] + 12, name: '星音', slot16: (i * 2) % 16, tag: scoreChords[i].tag, color: ch.color });
-          scoreNotes.push({ midi: ch.notes[3], name: '星音', slot16: (i * 2 + 1) % 16, tag: scoreChords[i].tag, color: ch.color });
+      var baseNotes = crowdNotes.length > 0
+        ? crowdNotes.slice()
+        : [
+            { midi: 74, name: 'D5', slot16: 0, tag: '星树', color: '#3bf0ff' },
+            { midi: 78, name: 'F#5', slot16: 4, tag: '星树', color: '#ffd479' },
+            { midi: 81, name: 'A5', slot16: 8, tag: '星树', color: '#a78bfa' },
+            { midi: 83, name: 'B5', slot16: 12, tag: '星树', color: '#ff4fa3' }
+          ];
+
+      // 为不同段落准备不同的观众和弦重排组合，彻底告别“从头到尾同一套和弦循环”！
+      var chordsA = baseChords;
+      var chordsB = shuffleCopy(baseChords);        // 副歌随机重组观众和弦顺序
+      var chordsBridge = baseChords.slice().reverse(); // 间奏倒序回望
+      var chordsClimax = shuffleCopy(baseChords);   // 终极高潮全新昂扬组合
+
+      // 为不同段落随机打乱/变奏观众的音符序列，确保乐句不断演进！
+      var notesA = baseNotes;
+      var notesA2 = baseNotes.slice().reverse();
+      var notesB = shuffleCopy(baseNotes);
+      var notesBridge = shuffleCopy(baseNotes);
+      var notesClimax = shuffleCopy(baseNotes);
+
+      symphBars = [];
+      for (var b = 0; b < TOTAL_BARS; b++) {
+        var sec = b < 4 ? 'A'
+          : (b < 8 ? 'A2'
+            : (b < 16 ? 'B'
+              : (b < 20 ? 'Bridge'
+                : (b < 28 ? 'C' : 'Outro'))));
+
+        var chPool = sec === 'A' || sec === 'A2' ? chordsA
+          : (sec === 'B' ? chordsB
+            : (sec === 'Bridge' ? chordsBridge
+              : (sec === 'C' ? chordsClimax : chordsA)));
+        var ntPool = sec === 'A' ? notesA
+          : (sec === 'A2' ? notesA2
+            : (sec === 'B' ? notesB
+              : (sec === 'Bridge' ? notesBridge : notesClimax)));
+
+        var chordItem = chPool[b % chPool.length];
+        var rhythm = (sec === 'B' || sec === 'C')
+          ? pick(RHYTHM_SOARING)
+          : (sec === 'Bridge' ? pick(RHYTHM_BRIDGE) : pick(RHYTHM_GENTLE));
+        var arp = pick(ARP_PATTERNS);
+
+        // 为这一小节的每个节奏点挑选具体的观众音符，并按段落情绪做自然音高发展（如高潮抬升、级进连音）
+        var barNotes = {};
+        for (var ri = 0; ri < rhythm.length; ri++) {
+          var sub = rhythm[ri];
+          var src = ntPool[(b * 3 + ri) % ntPool.length];
+          var m = src.midi;
+          // 副歌与终极高潮：把低一点的音符柔和推向更昂扬的旋律高音区
+          if ((sec === 'B' || sec === 'C') && m < 78 && Math.random() < 0.55) {
+            m += 12;
+          }
+          // 间奏：清透高八度星光变奏
+          if (sec === 'Bridge') {
+            m += 12;
+          }
+          barNotes[sub] = { midi: m, slot16: src.slot16, tag: src.tag };
         }
-      }
 
-      // 3. 每次合曲随机抽取一套音乐厅编曲气质 + 为 36 小节生成有机呼吸的乐句节奏与琶音计划！
-      currentStyle = pick(SYMPH_STYLES);
-      bpm = currentStyle.bpm;
-      beatDur = 60 / bpm;
-      stepDur = beatDur * 0.5;
-      melCursor = 0;
-      totalSymphBars = 36;
-
-      barPlans = [];
-      var curRhythm = pick(MELODY_RHYTHMS);
-      var curArp = pick(ARP_PATTERNS);
-      for (var b = 0; b < totalSymphBars; b++) {
-        // 每 2 小节有机切换一次乐句呼吸节奏，每 4 小节切换一次分解和弦型，保持连贯又有惊喜
-        if (b % 2 === 0) curRhythm = pick(MELODY_RHYTHMS);
-        if (b % 4 === 0) curArp = pick(ARP_PATTERNS);
-        barPlans.push({
-          rhythm: curRhythm,
-          arp: curArp,
-          useAdd9: Math.random() < currentStyle.add9Prob,
-          sparkleOct: Math.random() < 0.45
+        symphBars.push({
+          sec: sec,
+          chordItem: chordItem,
+          chordObj: CHORD_LIBRARY[chordItem.chordId % CHORD_LIBRARY.length],
+          arp: arp,
+          barNotes: barNotes,
+          useAdd9: Math.random() < 0.42
         });
       }
     }
 
-    /** 完整共创乐曲实时演奏（零刺耳弦乐 · 有机随机呼吸 · 100% 围绕观众真实和弦与音符展开！） */
     function renderSymphonySub(barIdx, sub8, t) {
-      var chordItem = scoreChords[barIdx % scoreChords.length];
-      var chordObj = CHORD_LIBRARY[chordItem.chordId % CHORD_LIBRARY.length];
-      var plan = barPlans[barIdx] || { rhythm: [0, 2, 4, 6], arp: ARP_PATTERNS[0], useAdd9: false, sparkleOct: false };
+      var barData = symphBars[barIdx];
+      if (!barData) return;
+
+      var sec = barData.sec;
+      var chordItem = barData.chordItem;
+      var chordObj = barData.chordObj;
       var bar4 = barIdx % 4;
+      var isClimax = (sec === 'C');
+      var isChorus = (sec === 'B');
+      var isOutro = (sec === 'Outro');
 
-      var isSec1 = barIdx < 12;                   // I. 纯净钢琴陈述大家的和弦与旋律
-      var isSec2 = barIdx >= 12 && barIdx < 24;   // II. 流动竖琴分解和弦 + 温暖钢琴对话
-      var isSec3 = barIdx >= 24 && barIdx < 34;   // III. 璀璨高八度钢片琴星光变奏
-      var isOutro = barIdx >= 34;                 // IV. 温柔星海尾声
+      var movName = sec === 'A'
+        ? ('I · 初心前奏（' + chordItem.tag + ' · ' + chordObj.code + ' 和弦）')
+        : (sec === 'A2'
+          ? ('II · 枝叶舒展（流动竖琴变奏 · ' + chordObj.code + '）')
+          : (sec === 'B'
+            ? ('III · 初次昂扬（重组和弦 · ' + chordObj.code + ' 副歌）')
+            : (sec === 'Bridge'
+              ? ('IV · 星空换气（钢片琴清透间奏 · ' + chordObj.code + '）')
+              : (sec === 'C'
+                ? ('V · 生命终极绽放（史诗高潮 · ' + chordObj.code + '）')
+                : 'VI · 星海余韵（温柔渐弱收尾）'))));
 
-      var movName = isSec1
-        ? ('乐章 I · ' + currentStyle.name + '（' + chordItem.tag + ' 的 ' + chordObj.code + ' 和弦）')
-        : (isSec2
-          ? ('乐章 II · 竖琴织梦（' + chordObj.code + ' 和弦流动变奏）')
-          : (isSec3
-            ? ('乐章 III · 星光绽放（钢片琴璀璨变奏 · ' + chordObj.code + '）')
-            : '乐章 IV · 星海余韵（今晚共创乐章诞生）'));
-
-      // 真人触键微抖动 (Humanize：±8ms 温柔呼吸 + ±8% 力度起伏)
-      var hTime = t + (Math.random() - 0.5) * 0.014;
+      var hTime = t + (Math.random() - 0.5) * 0.012;
       var hVel = 0.92 + Math.random() * 0.16;
 
-      // 1. 左手和弦层：100% 演奏观众丢上去的这个和弦（随机柔美点缀 Add9 电影色彩音！）
+      // 1. 和弦与温润电影合声层（前奏极简 -> 副歌厚实 -> 高潮澎湃 -> 尾声慢慢温柔抽离）
       if (sub8 === 0) {
-        if (isOutro && barIdx === 35) {
-          var endCh = CHORD_LIBRARY[0];
-          playRolledChord(endCh, t, stepDur * 12, 0.20);
-          playCelesta(endCh.add9 + 12, t + 0.09, stepDur * 10, 0.10);
-          playCelesta(86, t + 0.18, stepDur * 11, 0.16);
-        } else {
-          var chordVol = (isSec1 ? 0.15 : (isSec2 ? 0.175 : (isSec3 ? 0.205 : 0.13))) * hVel;
-          playRolledChord(chordObj, t, stepDur * 7.8, chordVol);
-          if (plan.useAdd9 && !isOutro) {
-            playCelesta(chordObj.add9, t + 0.11, stepDur * 4.5, 0.055);
-          }
-        }
-      }
-
-      // 2. 和弦分解流动伴奏（按本小节随机挑选的优雅琶音型演奏！）
-      if (!isOutro) {
-        var arpArr = isSec1 ? [0, -1, 1, -1, 2, -1, 1, -1] : plan.arp;
-        var deg = arpArr[sub8];
-        if (deg >= 0) {
-          var arpMidi = chordObj.notes[deg % chordObj.notes.length] + (isSec3 && plan.sparkleOct && sub8 >= 4 ? 12 : 0);
-          if (isSec1) {
-            playGrandPiano(arpMidi, hTime, stepDur * 3.0, 0.08 * hVel);
-          } else if (isSec2) {
-            playGrandPiano(arpMidi, hTime, stepDur * 2.6, 0.092 * hVel);
+        if (isOutro) {
+          var outStep = barIdx - 28; // 0..3
+          var outFade = Math.max(0.35, 1 - outStep * 0.22);
+          if (barIdx === 31) {
+            // 终章尾音：温柔悠长的 D 主和弦 + 星光余音
+            var endCh = CHORD_LIBRARY[0];
+            playRolledChord(endCh, t, stepDur * 13, 0.17, false);
+            playCelesta(endCh.add9 + 12, t + 0.12, stepDur * 11, 0.10);
+            playCelesta(86, t + 0.22, stepDur * 12, 0.15);
           } else {
-            playGrandPiano(arpMidi, hTime, stepDur * 2.5, 0.10 * hVel);
-            if (sub8 % 2 === 1 && Math.random() < 0.65) {
-              playCelesta(arpMidi + 12, hTime + 0.01, stepDur * 2.1, 0.052);
-            }
+            playRolledChord(chordObj, t, stepDur * 8.2, 0.15 * outFade, false);
           }
+        } else if (sec === 'A') {
+          playRolledChord(chordObj, t, stepDur * 7.8, 0.14 * hVel, false);
+        } else if (sec === 'A2') {
+          playRolledChord(chordObj, t, stepDur * 7.8, 0.16 * hVel, false);
+          if (barData.useAdd9) playCelesta(chordObj.add9, t + 0.10, stepDur * 4.5, 0.055);
+        } else if (isChorus) {
+          playRolledChord(chordObj, t, stepDur * 7.8, 0.21 * hVel, true);
+          playWarmBrassChoir(chordObj, t, stepDur * 8.2, 0.11);
+        } else if (sec === 'Bridge') {
+          playRolledChord(chordObj, t, stepDur * 8.2, 0.12, false);
+        } else if (isClimax) {
+          // 终极高潮：强力宽广滚奏和弦 + 饱满温润交响圆号合声（澎湃绝不刺耳！）
+          playRolledChord(chordObj, t, stepDur * 7.8, 0.25 * hVel, true);
+          playWarmBrassChoir(chordObj, t, stepDur * 8.4, 0.155);
+          if (barData.useAdd9) playCelesta(chordObj.add9 + 12, t + 0.08, stepDur * 4.2, 0.085);
         }
       }
 
-      // 3. 右手主旋律层：按本小节有机乐句呼吸节奏，依次演奏大家丢上去的真实音符！
-      if (!isOutro && plan.rhythm.indexOf(sub8) !== -1) {
-        var noteItem = scoreNotes[melCursor % scoreNotes.length];
-        melCursor++;
-        var melMidi = noteItem.midi;
+      // 高潮与副歌第 5 个八分音符（半小节重拍）：补强一记昂扬低音八度推进！
+      if ((isChorus || isClimax) && sub8 === 4) {
+        playWarmBass(chordObj.bass + 12, t, stepDur * 3.8, isClimax ? 0.24 : 0.18);
+        playGrandPiano(chordObj.notes[2], t, stepDur * 3.5, isClimax ? 0.14 : 0.10, true);
+      }
 
-        // 25% 概率在主旋律前轻拂一颗五声音阶柔和装饰倚音 (Grace Note)，瞬间充满钢琴家即兴灵气！
-        if (Math.random() < currentStyle.graceProb && sub8 > 0) {
-          var pIdx = PENTA_MIDIS.indexOf(melMidi);
+      // 2. 流动左手竖琴/钢琴伴奏织体（前奏留白 -> A2 展开 -> B/C 高速流动推进 -> Outro 渐退）
+      if (sec === 'A2' || isChorus || isClimax) {
+        var deg = barData.arp[sub8];
+        var arpMidi = chordObj.notes[deg % chordObj.notes.length] + (isClimax && sub8 >= 4 ? 12 : 0);
+        var arpVol = (sec === 'A2' ? 0.085 : (isChorus ? 0.105 : 0.125)) * hVel;
+        playGrandPiano(arpMidi, hTime, stepDur * 2.5, arpVol, isChorus || isClimax);
+        if (isClimax && sub8 % 2 === 1) {
+          playCelesta(arpMidi + 12, hTime + 0.01, stepDur * 2.2, 0.068);
+        }
+      } else if (sec === 'Bridge' && (sub8 === 2 || sub8 === 6)) {
+        playCelesta(chordObj.notes[2] + 12, hTime, stepDur * 3.0, 0.08);
+      }
+
+      // 3. 电影感定音鼓与沙锤律动（制造与前奏极强的动态起伏反差！）
+      if (isClimax) {
+        // 终极高潮：澎湃昂扬的四拍定音鼓推进 + 第 7 拍过门滚奏 + 沙锤
+        if (sub8 === 0 || sub8 === 4 || (barIdx % 2 === 1 && sub8 === 6)) {
+          playTimpani(chordObj.bass, t, sub8 === 0 ? 0.34 : 0.26);
+        }
+        if (barIdx === 27 && (sub8 === 5 || sub8 === 6 || sub8 === 7)) {
+          playTimpani(chordObj.bass, t, 0.22 + (sub8 - 4) * 0.04);
+        }
+        if (sub8 % 2 === 1) playSoftShaker(t, 0.065);
+      } else if (isChorus) {
+        // 初次副歌：稳健有力的半小节定音鼓 + 轻盈沙锤
+        if (sub8 === 0 || sub8 === 4) playTimpani(chordObj.bass, t, 0.24);
+        if (sub8 === 2 || sub8 === 6) playSoftShaker(t, 0.042);
+      } else if (sec === 'A2' && barIdx >= 6 && sub8 === 0) {
+        // 渐入副歌前轻敲两声远景定音鼓做情绪起跳铺垫！
+        playTimpani(chordObj.bass, t, 0.14);
+      }
+
+      // 4. 右手主旋律（每小节独特节奏与变奏音符，绝不机械重复！）
+      var noteSpec = barData.barNotes[sub8];
+      if (noteSpec && !isOutro) {
+        var melMidi = noteSpec.midi;
+        // 柔和装饰倚音
+        if (Math.random() < 0.22 && sub8 > 0) {
+          var pIdx = PENTA_MIDIS.indexOf(melMidi > 83 ? melMidi - 12 : melMidi);
           if (pIdx > 0) {
-            playGrandPiano(PENTA_MIDIS[pIdx - 1], Math.max(ctx.currentTime, hTime - 0.045), stepDur * 0.9, 0.11);
+            playGrandPiano(PENTA_MIDIS[pIdx - 1] + (melMidi > 83 ? 12 : 0), Math.max(ctx.currentTime, hTime - 0.042), stepDur * 0.85, 0.11, isClimax);
           }
         }
 
-        if (isSec1) {
-          playGrandPiano(melMidi, hTime, stepDur * 4.4, 0.23 * hVel);
-        } else if (isSec2) {
-          playGrandPiano(melMidi, hTime, stepDur * 4.1, 0.22 * hVel);
-          if (Math.random() < 0.6) {
-            playGrandPiano(chordObj.notes[1], hTime + 0.015, stepDur * 2.8, 0.07);
-          }
-        } else if (isSec3) {
-          playGrandPiano(melMidi, hTime, stepDur * 4.1, 0.23 * hVel);
-          playCelesta(melMidi + 12, hTime + 0.012, stepDur * 3.8, 0.15 * hVel);
+        if (sec === 'A' || sec === 'A2') {
+          playGrandPiano(melMidi, hTime, stepDur * 4.2, 0.22 * hVel, false);
+        } else if (isChorus) {
+          // 副歌：明亮强奏钢琴 + 高八度柔和星光点缀
+          playGrandPiano(melMidi, hTime, stepDur * 4.0, 0.26 * hVel, true);
+          playCelesta(melMidi + 12, hTime + 0.012, stepDur * 3.4, 0.11 * hVel);
+        } else if (sec === 'Bridge') {
+          // 间奏：清澈晶莹钢片琴独白
+          playCelesta(melMidi, hTime, stepDur * 4.4, 0.20 * hVel);
+        } else if (isClimax) {
+          // 终极高潮：双八度慷慨强奏三角钢琴 + 璀璨高八度钢片琴三层齐鸣！
+          playGrandPiano(melMidi, hTime, stepDur * 4.2, 0.28 * hVel, true);
+          playGrandPiano(melMidi - 12, hTime + 0.008, stepDur * 3.8, 0.17 * hVel, true);
+          playCelesta(melMidi + 12, hTime + 0.014, stepDur * 3.8, 0.17 * hVel);
         }
 
         if (callbacks.onScanStep) {
@@ -426,21 +568,38 @@
           setTimeout(function () {
             callbacks.onScanStep({
               mode: 'symphony',
-              slot16: noteItem.slot16 % 16,
+              slot16: noteSpec.slot16 % 16,
               bar4: bar4,
-              progress: Math.min(1, (barIdx * 8 + sub8) / (totalSymphBars * 8)),
+              progress: Math.min(1, (barIdx * 8 + sub8) / (TOTAL_BARS * 8)),
               movName: movName,
-              bloom: isSec3,
+              bloom: isChorus || isClimax,
               chord: chordObj,
               activeChordTag: chordItem.tag,
               hasCrowdNote: true
             });
           }, delayMs);
         }
-      } else if (isOutro && barIdx === 34 && (sub8 === 0 || sub8 === 4)) {
-        var lastN = scoreNotes[(scoreNotes.length - 1 - (sub8 === 0 ? 1 : 0) + scoreNotes.length) % scoreNotes.length];
-        playGrandPiano(lastN.midi, hTime, stepDur * 6.0, 0.19);
-        playCelesta(lastN.midi + 12, hTime + 0.02, stepDur * 5.0, 0.10);
+      } else if (isOutro && barIdx < 31 && (sub8 === 0 || sub8 === 4)) {
+        // 尾声慢慢温柔下来：极轻柔稀疏地回放几颗温暖钢琴音符
+        var outFadeMel = Math.max(0.38, 1 - (barIdx - 28) * 0.24);
+        var oNote = barData.barNotes[Object.keys(barData.barNotes)[0]];
+        var oMidi = oNote ? (oNote.midi > 83 ? oNote.midi - 12 : oNote.midi) : 78;
+        playGrandPiano(oMidi, hTime, stepDur * 6.5, 0.20 * outFadeMel, false);
+        if (callbacks.onScanStep) {
+          var dMs = Math.max(0, (t - ctx.currentTime) * 1000);
+          setTimeout(function () {
+            callbacks.onScanStep({
+              mode: 'symphony',
+              slot16: (oNote ? oNote.slot16 : 0) % 16,
+              bar4: bar4,
+              progress: Math.min(1, (barIdx * 8 + sub8) / (TOTAL_BARS * 8)),
+              movName: movName,
+              bloom: false,
+              chord: chordObj,
+              hasCrowdNote: true
+            });
+          }, dMs);
+        }
       }
     }
 
@@ -453,21 +612,22 @@
           nextStepTime += beatDur;
         } else if (mode === 'symphony') {
           renderSymphonySub(symphBar, symphSub, nextStepTime);
+          // 尾声最后 3 小节微微放慢速度（Ritardando 渐慢呼吸），温柔落幕！
+          var curStepDur = (symphBar >= 29) ? stepDur * (1 + (symphBar - 28) * 0.08) : stepDur;
           symphSub++;
           if (symphSub >= 8) {
             symphSub = 0;
             symphBar++;
-            if (symphBar >= totalSymphBars) {
+            if (symphBar >= TOTAL_BARS) {
               mode = 'finale';
               if (callbacks.onSymphonyComplete) {
-                setTimeout(function () { callbacks.onSymphonyComplete(); }, 1600);
+                setTimeout(function () { callbacks.onSymphonyComplete(); }, 1800);
               }
               return;
             }
           }
-          nextStepTime += stepDur;
+          nextStepTime += curStepDur;
         } else {
-          // finale 保持安静，不再吵闹循环
           nextStepTime = ctx.currentTime + 0.5;
           break;
         }
@@ -503,7 +663,6 @@
         return { notes: crowdNotes.length, chords: crowdChords.length };
       },
 
-      /** 观众丢一颗音符上树：完整收录进本场真实乐谱队列 */
       plantNote: function (slot16, laneIdx, tag, color) {
         var idx = ((slot16 % 16) + 16) % 16;
         var midi = PENTA_MIDIS[(laneIdx || 0) % PENTA_MIDIS.length];
@@ -514,11 +673,10 @@
         crowdNotes.push(entry);
         if (crowdNotes.length > 96) crowdNotes.shift();
 
-        if (ctx && !muted) playGrandPiano(midi, ctx.currentTime, 0.9, 0.11);
+        if (ctx && !muted) playGrandPiano(midi, ctx.currentTime, 0.9, 0.11, false);
         return { slot16: idx, midi: midi, name: name };
       },
 
-      /** 观众抛一个和弦上树：完整收录进本场真实和弦进行队列 */
       plantChord: function (bar4, chordId, tag) {
         var idx = ((bar4 % 4) + 4) % 4;
         var cId = ((chordId % CHORD_LIBRARY.length) + CHORD_LIBRARY.length) % CHORD_LIBRARY.length;
@@ -529,16 +687,15 @@
 
         if (ctx && !muted) {
           for (var i = 0; i < chordObj.notes.length; i++) {
-            playGrandPiano(chordObj.notes[i], ctx.currentTime + i * 0.042, 1.0, 0.085);
+            playGrandPiano(chordObj.notes[i], ctx.currentTime + i * 0.042, 1.0, 0.085, false);
           }
         }
         return chordObj;
       },
 
-      /** 将大家真实丢上去的所有和弦与音符编织成完整曲目并隆重演奏！ */
       startSymphony: function () {
         init();
-        compileCrowdScore();
+        compileCrowdSymphony();
         mode = 'symphony';
         symphBar = 0;
         symphSub = 0;
