@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>音浪星树 · 全场共谱交响大屏</title>
-<link rel="stylesheet" href="css/tree.css?v=10">
-<script src="js/tree-net.js?v=10"></script>
-<script src="js/tree-audio.js?v=10"></script>
+<link rel="stylesheet" href="css/tree.css?v=11">
+<script src="js/tree-net.js?v=11"></script>
+<script src="js/tree-audio.js?v=11"></script>
 </head>
 <body>
 
@@ -21,8 +21,8 @@
 
     <div class="wake-panel">
       <div class="wake-row">
-        <span class="wake-phase" id="wake-phase">星光汇聚中 · 欢迎大家往树上播撒星光音符</span>
-        <span class="wake-pct" id="wake-pct">0 音符</span>
+        <span class="wake-phase" id="wake-phase">星光汇聚中 · 播撒阳光与雨水，滋养小草长成大树</span>
+        <span class="wake-pct" id="wake-pct">0 滴雨水 · 0 缕阳光</span>
       </div>
       <div class="wake-bar"><div class="wake-fill" id="wake-fill"></div></div>
       <div class="wake-milestones" id="chord-strip">
@@ -53,7 +53,7 @@
 <div class="finale-banner" id="finale-banner">
   <div class="finale-kicker">SYMPHONY BORN · 今晚专属乐章已诞生</div>
   <h2 id="finale-title">生命之树 · 众声共谱交响</h2>
-  <p id="finale-desc">由全场 0 位观众共同种下的 0 颗星光音符编织而成</p>
+  <p id="finale-desc">由全场 0 位观众共同播撒的阳光与雨水编织而成</p>
   <div class="finale-actions">
     <button type="button" class="primary-cta" id="btn-replay-symph">再演一遍今晚的曲子</button>
     <button type="button" class="ctrl-btn" id="btn-new-round" style="padding:12px 22px;font-size:13px;">清空星树 · 新一轮共创</button>
@@ -63,15 +63,15 @@
 <!-- 右下角扫码加入卡片（点击可放大/还原） -->
 <div class="qr-card" id="qr-card" title="点击放大/还原二维码">
   <div class="qr-box"><img id="qr-img" alt="扫码加入"></div>
-  <div class="qr-label">扫码丢音符 / 抛和弦上树</div>
+  <div class="qr-label">扫码播撒阳光与雨水</div>
   <div class="qr-sub" id="room-label">ROOM: 1219</div>
 </div>
 
 <!-- 舞台开场解锁音频遮罩 -->
 <div class="stage-start-mask" id="stage-mask">
   <div class="stage-kicker">STAGE DISPLAY · 舞台大屏共创交响端</div>
-  <h1>音浪星树 · 共谱今晚的曲子</h1>
-  <p>观众扫码后，可向生命之树抛射「旋律音符」与「和弦星团」。每颗音符都会挂在树梢并被时光光波实时奏响；当星树集满音符后，将把大家种下的所有音符与和弦正式发展成一首完整的四乐章交响曲！</p>
+  <h1>生命之树 · 共谱今晚的曲子</h1>
+  <p>观众扫码后，向生命之树播撒「阳光」与「雨水」，滋养一株嫩芽慢慢长成参天大树；最后将全场汇聚的阳光与雨水合奏成一首独一无二的生命之歌！</p>
   <button type="button" class="primary-cta" id="btn-stage-start">开启舞台大屏与主音响</button>
 </div>
 
@@ -97,8 +97,10 @@
   var currentChordColor = '#3bf0ff';
   var isBloom = false;      // 乐章 III 高潮盛放状态
   var symphProgress = 0;    // 完整交响演奏进度 (0..1)
-  var currentMovName = '星光汇聚中 · 播撒雨露与阳光，让小草长成参天生命之树';
+  var currentMovName = '星光汇聚中 · 播撒阳光与雨水，滋养小草长成大树';
   var totalContributions = 0;
+  var rainCount = 0;
+  var sunCount = 0;
   var growthTarget = 0;       // 0.0 (小草嫩芽) -> 1.0 (参天生命之树)
   var displayGrowth = 0;      // 平滑插值后的当前生长进度
   var chordCursor = 0;        // 观众抛和弦时轮流写入 0..3 小节
@@ -168,15 +170,8 @@
     onSymphonyComplete: function () {
       isBloom = true;
       var onlineN = Math.max(1, Object.keys(seats).length);
-      var st = stageAudio.getCrowdStats();
-      if (st.chords > 0) {
-        var chCodes = stageAudio.getCrowdChordCodes().join(' → ');
-        document.getElementById('finale-desc').textContent =
-          '由 ' + onlineN + ' 位参与者共同种下的 ' + st.notes + ' 颗音符与 ' + st.chords + ' 个和弦（' + chCodes + '）实时编织诞生';
-      } else {
-        document.getElementById('finale-desc').textContent =
-          '由 ' + onlineN + ' 位参与者共同种下的 ' + st.notes + ' 颗星光音符实时编织诞生';
-      }
+      document.getElementById('finale-desc').textContent =
+        '由 ' + onlineN + ' 位参与者共同播撒的 ' + rainCount + ' 滴雨水与 ' + sunCount + ' 缕阳光实时编织诞生';
       document.getElementById('finale-banner').classList.add('show');
     }
   });
@@ -444,7 +439,7 @@
       lane: lane || 0,
       color: seat.color,
       tag: seat.tag,
-      label: stageAudio.PENTA_NAMES[(lane || 0) % 5],
+      label: vis === 'sun' ? '阳光' : '雨水',
       t: 0, speed: 0.68 + Math.random() * 0.14,
       trail: []
     });
@@ -472,7 +467,7 @@
       chordId: cId,
       color: chordObj.color,
       tag: seat.tag,
-      label: chordObj.code + ' 和弦',
+      label: vis === 'sun' ? '阳光' : '雨水',
       t: 0, speed: 0.62,
       trail: []
     });
@@ -480,6 +475,8 @@
 
   function onProjectileLand(p) {
     totalContributions++;
+    if (p.visual === 'sun') sunCount++;
+    else rainCount++;
     // 拉长树的生长周期：需要全场持续汇聚约 65~75 颗水滴与阳光，才能从一颗小草缓缓蜕变为参天大树！
     var stepGrow = p.kind === 'chord' ? 0.026 : 0.015;
     growthTarget = Math.min(1.0, growthTarget + stepGrow);
@@ -542,11 +539,13 @@
     if (simRunning) toggleSim(false);
     composingPhase = false;
     totalContributions = 0;
+    rainCount = 0;
+    sunCount = 0;
     growthTarget = 0;
     displayGrowth = 0;
     isBloom = false;
     symphProgress = 0;
-    currentMovName = '星光汇聚中 · 播撒雨露与阳光，让小草长成参天生命之树';
+    currentMovName = '星光汇聚中 · 播撒阳光与雨水，滋养小草长成大树';
     for (var i = 0; i < 16; i++) { slotNodes[i].note = null; slotNodes[i].pulse = 0; }
     // 新一轮随机孕育一棵全新姿态与极光色温的生命之树！
     treeSeed = Math.random() * 100 + 1;
@@ -564,13 +563,10 @@
 
   function updateHud() {
     var mode = stageAudio.getMode();
-    var st = stageAudio.getCrowdStats();
-    var hasChords = st.chords > 0;
-    var chText = hasChords ? stageAudio.getCrowdChordCodes().join(' → ') : '';
     var onlineN = Object.keys(seats).length;
 
     if (composingPhase) {
-      phaseEl.textContent = '星光汇聚编曲中 · 今晚专属乐章即将启奏…';
+      phaseEl.textContent = '阳光与雨水正在化作今晚的专属乐章…';
       phaseEl.classList.add('bloom');
       pctEl.textContent = '合曲中';
       fillEl.style.width = '100%';
@@ -586,21 +582,15 @@
       pctEl.textContent = '100%';
       fillEl.style.width = '100%';
     } else {
-      phaseEl.textContent = hasChords
-        ? '星光汇聚中 · 欢迎大家往树上输送音符与和弦'
-        : '星光汇聚中 · 播撒雨露与阳光，让小草长成参天生命之树';
+      phaseEl.textContent = '星光汇聚中 · 播撒阳光与雨水，滋养小草长成大树';
       phaseEl.classList.remove('bloom');
-      pctEl.textContent = hasChords ? (st.chords + ' 和弦 · ' + st.notes + ' 音符') : (st.notes + ' 音符');
+      pctEl.textContent = rainCount + ' 雨水 · ' + sunCount + ' 阳光';
       fillEl.style.width = Math.min(100, Math.round(growthTarget * 100)) + '%';
-      chordStrip.innerHTML = hasChords
-        ? ('<span>已收录和弦序列：' + chText + '</span><span>已汇聚 ' + onlineN + ' 位观众 · 按 Space 键合曲演奏</span>')
-        : ('<span>已汇聚 ' + onlineN + ' 位观众 · 共 ' + st.notes + ' 颗音符</span><span>按 Space 键或点右上角「合曲演奏」启奏终曲</span>');
+      chordStrip.innerHTML = '<span>已汇聚 ' + onlineN + ' 位观众 · ' + rainCount + ' 滴雨水 · ' + sunCount + ' 缕阳光</span><span>按 Space 键或点右上角「合曲演奏」启奏终曲</span>';
       return;
     }
 
-    chordStrip.innerHTML = hasChords
-      ? ('<span>本场和弦进行：' + chText + '</span><span>共汇聚 ' + st.chords + ' 个和弦 · ' + st.notes + ' 颗音符</span>')
-      : ('<span>共汇聚 ' + onlineN + ' 位观众</span><span>' + st.notes + ' 颗星光音符正在化作今晚的乐章</span>');
+    chordStrip.innerHTML = '<span>共汇聚 ' + onlineN + ' 位观众</span><span>' + rainCount + ' 滴雨水与 ' + sunCount + ' 缕阳光正在化作今晚的乐章</span>';
   }
 
   var netDot = document.getElementById('net-dot');

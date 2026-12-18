@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>音浪星树 · 共谱音符与和弦</title>
-<link rel="stylesheet" href="css/tree.css?v=9">
-<script src="js/tree-net.js?v=9"></script>
-<script src="js/tree-audio.js?v=9"></script>
+<title>生命之树 · 播撒阳光与雨水</title>
+<link rel="stylesheet" href="css/tree.css?v=11">
+<script src="js/tree-net.js?v=11"></script>
+<script src="js/tree-audio.js?v=11"></script>
 </head>
 <body>
 
@@ -31,19 +31,19 @@
 
     <div class="phone-sync-card">
       <div class="phone-sync-row">
-        <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.08em;">星光汇聚中 · 往树上丢音符与和弦</span>
-        <span id="sync-right">已汇聚 <b id="sync-pct">0 颗</b></span>
+        <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.08em;">星光汇聚中 · 播撒阳光与雨水</span>
+        <span id="sync-right">已汇聚 <b id="sync-pct">0 份</b></span>
       </div>
       <div class="wake-bar"><div class="wake-fill" id="sync-fill"></div></div>
     </div>
   </div>
 
-  <!-- 底部：音轨音名 + 4 枚和弦星石一键抛和弦上树 -->
+  <!-- 底部：星轨与4枚星石，向大屏播撒阳光与雨水 -->
   <div class="phone-bottom-dock">
     <div class="lane-labels">
       <span>D5</span><span>E5</span><span>F#5</span><span>A5</span><span>B5</span>
     </div>
-    <div class="phone-tip">轻点/上划丢音符 · 点击下方抛和弦 · 随机化作雨露与阳光</div>
+    <div class="phone-tip">轻点/上划星轨或点击下方星石 · 播撒阳光与雨水滋养大树</div>
     <div class="chord-dock" id="chord-dock">
       <button type="button" class="chord-btn" data-chord="0" style="--cc:#3bf0ff"><b>D</b><small>晴空</small></button>
       <button type="button" class="chord-btn" data-chord="1" style="--cc:#ffd479"><b>A</b><small>星光</small></button>
@@ -97,7 +97,7 @@
       if (topic === 'state' && data) {
         var w = Math.max(0, Math.min(100, data.wake || 0));
         if (data.mode === 'gathering') {
-          syncPct.textContent = (data.count || 0) + ' 颗';
+          syncPct.textContent = (data.count || 0) + ' 份';
         } else if (data.mode === 'composing') {
           syncPct.textContent = '合曲中';
         } else {

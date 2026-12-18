@@ -481,18 +481,16 @@
       var isChorus = (sec === 'B');
       var isClimax = (sec === 'C');
       var isOutro = (sec === 'Outro');
-      var hasCrowdChords = crowdChords.length > 0;
-
       var movName = sec === 'A'
-        ? (hasCrowdChords ? ('I · 初心前奏（' + chordItem.tag + ' · ' + chordObj.code + ' 和弦）') : 'I · 初心前奏（钢琴温柔陈述）')
+        ? 'I · 初心前奏（阳光与雨水初绽）'
         : (sec === 'A2'
           ? 'II · 枝叶舒展（旋律爬坡 · 竖琴涌入）'
           : (sec === 'B'
-            ? (hasCrowdChords ? ('III · 昂扬副歌（重组和弦 · ' + chordObj.code + '）') : 'III · 昂扬副歌（光羽初绽）')
+            ? 'III · 昂扬副歌（光羽初绽）'
             : (sec === 'Bridge'
               ? 'IV · 星空换气（清透钟琴间奏）'
               : (sec === 'C'
-                ? 'V · 终极生命绽放（升调史诗高潮 · E大调）'
+                ? 'V · 终极生命绽放（升调史诗高潮）'
                 : 'VI · 星海余韵（慢慢温柔收尾）'))));
 
       var hTime = t + (Math.random() - 0.5) * 0.009;
