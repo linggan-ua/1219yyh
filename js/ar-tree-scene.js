@@ -94,6 +94,30 @@
     return new THREE.CanvasTexture(c);
   }
 
+  /** 精致层叠扇形枝叶几何体（非圆球！上翘微拱、边缘带优雅波浪锯齿的樱花/松枝伞层！） */
+  function makeTieredBoughGeo(radius, height, lobes) {
+    var segR = lobes * 4;
+    var geo = new THREE.ConeGeometry(radius, height, segR, 4, false);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i);
+      var y = pos.getY(i);
+      var z = pos.getZ(i);
+      var r = Math.hypot(x, z);
+      var ang = Math.atan2(z, x);
+      if (r > 0.001) {
+        // 边缘呈优雅花瓣/松枝波浪轮廓（非圆形！）
+        var wave = 1.0 + 0.18 * Math.cos(ang * lobes) + 0.06 * Math.sin(ang * lobes * 2);
+        // 枝梢微微向上翘起，像东方奇幻松樱神木！
+        var normY = (y + height * 0.5) / height; // 0=底边, 1=顶尖
+        var droop = (1 - normY) * 0.06 * Math.cos(ang * lobes);
+        pos.setXYZ(i, x * wave, y + droop, z * wave);
+      }
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   /** 构建圆润平滑的弯曲树干/主枝 */
   function makeSmoothLimbGeo(points, rStart, rEnd) {
     var curve = new THREE.CatmullRomCurve3(points);
@@ -276,13 +300,12 @@
       this.root.add(this.sproutGroup);
     },
 
-    /** 治愈可爱 3D 生命之树：圆润焦糖木干 + 3 根柔和主枝 + 14 团紧密棉花糖大云冠 + 28 朵可爱小星花 */
+    /** 仙气层叠「樱花 / 星光雪松神木」：修长微曲树干 + 9 根舒展横枝 + 5 层错落羽状枝叶伞层 + 220 片轻盈花叶 + 飘零 3D 花瓣（零圆球！） */
     _buildCuteTree: function () {
       this.treeGroup = new THREE.Group();
       this.treeGroup.position.y = 0.14;
       this.root.add(this.treeGroup);
 
-      // 1. 圆润温暖的焦糖木树干材质（干净光滑粘土感，绝不杂乱！）
       this.trunkMat = new THREE.MeshStandardMaterial({
         color: COL_TRUNK_HEALTHY.clone(),
         emissive: new THREE.Color(0x2a1a10),
@@ -294,95 +317,79 @@
       this.trunkGroup = new THREE.Group();
       this.treeGroup.add(this.trunkGroup);
 
-      // 粗壮饱满微弯的可爱主干
+      // 修长优雅的 S 形微曲神木主干
       var mainTrunkGeo = makeSmoothLimbGeo([
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(-0.03, 0.34, 0.02),
-        new THREE.Vector3(0.02, 0.68, -0.01),
-        new THREE.Vector3(0, 0.96, 0)
-      ], 0.145, 0.072);
+        new THREE.Vector3(-0.04, 0.42, 0.02),
+        new THREE.Vector3(0.03, 0.88, -0.02),
+        new THREE.Vector3(0, 1.38, 0)
+      ], 0.13, 0.032);
       this.trunkGroup.add(new THREE.Mesh(mainTrunkGeo, this.trunkMat));
 
-      // 5 根清晰舒展的可爱弯曲主枝 + 10 根圆润小分枝（枝叶分明、优雅托起树冠！）
-      var mainBranches = [
-        { mid: [-0.22, 0.78,  0.14], end: [-0.46, 1.02,  0.26] },
-        { mid: [ 0.24, 0.80,  0.12], end: [ 0.48, 1.04,  0.22] },
-        { mid: [ 0.02, 0.82, -0.24], end: [ 0.04, 1.06, -0.48] },
-        { mid: [-0.20, 0.84, -0.18], end: [-0.42, 1.08, -0.34] },
-        { mid: [ 0.22, 0.84, -0.16], end: [ 0.42, 1.08, -0.32] }
+      // 9 根层层错落向外舒展微翘的东方奇幻枝干（清晰露在各层枝叶下方！）
+      var limbLevels = [
+        { y: 0.48, count: 4, len: 0.56, r: 0.046, phase: 0.2 },
+        { y: 0.82, count: 3, len: 0.44, r: 0.036, phase: 1.1 },
+        { y: 1.12, count: 2, len: 0.30, r: 0.026, phase: 2.3 }
       ];
-      for (var l = 0; l < mainBranches.length; l++) {
-        var mb = mainBranches[l];
-        var pStart = new THREE.Vector3(0, 0.56 + (l % 2) * 0.08, 0);
-        var pMid = new THREE.Vector3(mb.mid[0], mb.mid[1], mb.mid[2]);
-        var pEnd = new THREE.Vector3(mb.end[0], mb.end[1], mb.end[2]);
-        this.trunkGroup.add(new THREE.Mesh(makeSmoothLimbGeo([pStart, pMid, pEnd], 0.062, 0.026), this.trunkMat));
-
-        // 每根主枝再分出 2 根可爱圆润小枝杈
-        for (var s = -1; s <= 1; s += 2) {
-          var subEnd = new THREE.Vector3(
-            pEnd.x + s * 0.14,
-            pEnd.y + 0.18,
-            pEnd.z + (l % 2 === 0 ? s * 0.10 : -s * 0.10)
-          );
-          var subMid = new THREE.Vector3().addVectors(pMid, subEnd).multiplyScalar(0.5);
-          subMid.y += 0.04;
-          this.trunkGroup.add(new THREE.Mesh(makeSmoothLimbGeo([pMid, subMid, subEnd], 0.032, 0.012), this.trunkMat));
+      for (var lv = 0; lv < limbLevels.length; lv++) {
+        var ll = limbLevels[lv];
+        for (var k = 0; k < ll.count; k++) {
+          var a = (k / ll.count) * Math.PI * 2 + ll.phase;
+          var p0 = new THREE.Vector3(0, ll.y, 0);
+          var p1 = new THREE.Vector3(Math.cos(a) * ll.len * 0.55, ll.y + 0.04, Math.sin(a) * ll.len * 0.55);
+          var p2 = new THREE.Vector3(Math.cos(a) * ll.len, ll.y + 0.15, Math.sin(a) * ll.len);
+          this.trunkGroup.add(new THREE.Mesh(makeSmoothLimbGeo([p0, p1, p2], ll.r, ll.r * 0.32), this.trunkMat));
         }
       }
 
-      // 2. 14 团柔和蓬松的云冠内芯（衬托外层 180 片圆润可爱立体叶片，既有枝叶又圆润饱满！）
-      var puffGeo = new THREE.SphereGeometry(1.0, 22, 16);
+      // 2. 5 层错落有致的「星光雪松 / 樱花神木羽状枝层」（彻底非圆球！上尖下阔、边缘波浪轻盈！）
       this.crownMat = new THREE.MeshStandardMaterial({
         color: COL_CROWN_BLUE.clone(),
         emissive: COL_EM_BLUE.clone(),
-        emissiveIntensity: 0.34,
-        roughness: 0.46,
-        metalness: 0.05
+        emissiveIntensity: 0.36,
+        roughness: 0.45,
+        metalness: 0.06,
+        flatShading: true
       });
-
-      var crownSpec = [
-        [ 0.0,  1.44,  0.0,  0.42, 0.33, 0.42],
-        [ 0.0,  1.22,  0.0,  0.45, 0.30, 0.45],
-        [-0.44, 1.18,  0.22, 0.30, 0.24, 0.30],
-        [ 0.45, 1.20,  0.18, 0.31, 0.24, 0.31],
-        [ 0.02, 1.20, -0.44, 0.31, 0.24, 0.31],
-        [ 0.04, 1.18,  0.40, 0.29, 0.23, 0.29],
-        [-0.36, 1.22, -0.30, 0.28, 0.22, 0.28],
-        [ 0.38, 1.22, -0.28, 0.28, 0.22, 0.28],
-        [-0.24, 1.46,  0.20, 0.25, 0.21, 0.25],
-        [ 0.26, 1.46,  0.16, 0.25, 0.21, 0.25],
-        [-0.22, 1.44, -0.22, 0.24, 0.20, 0.24],
-        [ 0.24, 1.44, -0.20, 0.24, 0.20, 0.24],
-        [ 0.0,  1.66,  0.02, 0.24, 0.19, 0.24],
-        [-0.08, 1.08,  0.34, 0.22, 0.18, 0.22]
-      ];
 
       this.crownGroup = new THREE.Group();
       this.treeGroup.add(this.crownGroup);
       this.crownPuffs = [];
-      for (var c = 0; c < crownSpec.length; c++) {
-        var cs = crownSpec[c];
-        var pm = new THREE.Mesh(puffGeo, this.crownMat);
-        pm.position.set(cs[0], cs[1], cs[2]);
-        pm.scale.set(cs[3], cs[4], cs[5]);
-        this.crownGroup.add(pm);
+
+      // 5 层神木伞层：从下往上逐层收窄、错角旋转，轮廓极度优雅！
+      var tierSpecs = [
+        { y: 0.68, r: 0.78, h: 0.34, lobes: 7, rotY: 0.0,  revealAt: 0.06 },
+        { y: 0.96, r: 0.64, h: 0.32, lobes: 6, rotY: 0.52, revealAt: 0.16 },
+        { y: 1.22, r: 0.50, h: 0.30, lobes: 6, rotY: 1.05, revealAt: 0.28 },
+        { y: 1.46, r: 0.36, h: 0.28, lobes: 5, rotY: 1.65, revealAt: 0.42 },
+        { y: 1.68, r: 0.22, h: 0.28, lobes: 5, rotY: 2.20, revealAt: 0.56 }
+      ];
+
+      for (var c = 0; c < tierSpecs.length; c++) {
+        var ts = tierSpecs[c];
+        var tGeo = makeTieredBoughGeo(ts.r, ts.h, ts.lobes);
+        var tm = new THREE.Mesh(tGeo, this.crownMat);
+        tm.position.set(0, ts.y, 0);
+        tm.rotation.y = ts.rotY;
+        this.crownGroup.add(tm);
         this.crownPuffs.push({
-          mesh: pm,
-          basePos: pm.position.clone(),
-          baseScale: new THREE.Vector3(cs[3], cs[4], cs[5]),
-          ph: c * 0.55
+          mesh: tm,
+          basePos: tm.position.clone(),
+          baseScale: new THREE.Vector3(1, 1, 1),
+          revealAt: ts.revealAt,
+          ph: c * 0.85
         });
       }
 
-      // 2.5 180 片整齐顺着云冠外表面朝外绽放的可爱圆润心形叶片（单次 InstancedMesh，既有枝叶感又圆润可爱！）
+      // 2.5 180 片沿 5 层羽状枝梢舒展的灵动樱花/星光叶片（单次 InstancedMesh）
       var leafCount = 180;
-      var leafPlaneGeo = new THREE.PlaneGeometry(0.15, 0.17);
+      var leafPlaneGeo = new THREE.PlaneGeometry(0.13, 0.16);
       this.cuteLeafMat = new THREE.MeshStandardMaterial({
         map: this.roundLeafTex,
         color: COL_CROWN_BLUE.clone(),
         emissive: COL_EM_BLUE.clone(),
-        emissiveIntensity: 0.48,
+        emissiveIntensity: 0.52,
         transparent: true,
         alphaTest: 0.25,
         roughness: 0.35,
@@ -395,57 +402,51 @@
       this.cuteLeafData = [];
       var upV = new THREE.Vector3(0, 1, 0);
       for (var li = 0; li < leafCount; li++) {
-        var pf = crownSpec[li % crownSpec.length];
-        var lPhi = Math.acos(1 - 2 * ((li * 0.618033) % 1)) * 0.78;
-        var lTheta = li * 2.39996;
-        var nx = Math.sin(lPhi) * Math.cos(lTheta);
-        var ny = Math.cos(lPhi);
-        var nz = Math.sin(lPhi) * Math.sin(lTheta);
+        var tier = tierSpecs[li % tierSpecs.length];
+        var lAng = (li * 2.39996) % (Math.PI * 2);
+        var rFrac = 0.55 + ((li % 7) / 7) * 0.55;
+        var rad = tier.r * rFrac;
         var pos = new THREE.Vector3(
-          pf[0] + nx * pf[3] * 1.06,
-          pf[1] + ny * pf[4] * 1.06,
-          pf[2] + nz * pf[5] * 1.06
+          Math.cos(lAng) * rad,
+          tier.y - tier.h * 0.22 + (1 - rFrac) * tier.h * 0.45,
+          Math.sin(lAng) * rad
         );
-        var normalDir = new THREE.Vector3(nx, ny, nz).normalize();
-        var baseQ = new THREE.Quaternion().setFromUnitVectors(upV, normalDir);
+        var outDir = new THREE.Vector3(Math.cos(lAng) * 0.85, 0.45, Math.sin(lAng) * 0.85).normalize();
+        var baseQ = new THREE.Quaternion().setFromUnitVectors(upV, outDir);
         this.cuteLeafData.push({
           pos: pos,
           quat: baseQ,
-          scale: 0.78 + (li % 4) * 0.18,
-          revealAt: 0.12 + (li / leafCount) * 0.80,
+          scale: 0.65 + (li % 4) * 0.16,
+          revealAt: tier.revealAt + 0.08,
           ph: li * 0.41
         });
       }
 
-      // 树冠柔光大气外晕 Sprite
+      // 树冠柔和星光晕 Sprite
       this.crownHaloMat = new THREE.SpriteMaterial({
-        map: this.glowTex, color: 0x52dcff, transparent: true, opacity: 0.32,
+        map: this.glowTex, color: 0x52dcff, transparent: true, opacity: 0.28,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
       this.crownHalo = new THREE.Sprite(this.crownHaloMat);
-      this.crownHalo.position.set(0, 1.30, 0);
-      this.crownHalo.scale.setScalar(1.95);
+      this.crownHalo.position.set(0, 1.18, 0);
+      this.crownHalo.scale.setScalar(1.85);
       this.treeGroup.add(this.crownHalo);
 
-      // 3. 28 颗点缀在圆润云冠表面的可爱小花蕾/发光星果（整齐精致、绝不凌乱！）
+      // 3. 28 颗挂在各层枝梢下的精致发光星花垂铃（随风微晃，绝不凌乱！）
       this.blossoms = [];
-      var budGeo = new THREE.SphereGeometry(0.048, 14, 12);
+      var budGeo = new THREE.OctahedronGeometry(0.038, 0);
       this.blossomMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff, emissive: 0xffe89e, emissiveIntensity: 0.85, roughness: 0.25
+        color: 0xffffff, emissive: 0xffe89e, emissiveIntensity: 0.90, roughness: 0.2
       });
       for (var b = 0; b < 28; b++) {
-        var phi = Math.acos(1 - 2 * ((b + 0.5) / 28)) * 0.62; // 集中点缀在上半球树冠表面
-        var theta = b * 2.39996;
-        var rx = 0.68, ry = 0.44, rz = 0.68;
+        var bt = tierSpecs[b % tierSpecs.length];
+        var bAng = (b / 28) * Math.PI * 2 * 2.5;
+        var br = bt.r * 0.95;
         var bm = new THREE.Mesh(budGeo, this.blossomMat);
-        bm.position.set(
-          Math.sin(phi) * Math.cos(theta) * rx,
-          1.24 + Math.cos(phi) * ry,
-          Math.sin(phi) * Math.sin(theta) * rz
-        );
+        bm.position.set(Math.cos(bAng) * br, bt.y - bt.h * 0.42, Math.sin(bAng) * br);
         bm.visible = false;
         this.crownGroup.add(bm);
-        this.blossoms.push({ mesh: bm, pulse: 0, revealAt: 0.35 + (b / 28) * 0.55, ph: b * 0.6 });
+        this.blossoms.push({ mesh: bm, pulse: 0, revealAt: bt.revealAt + 0.14, ph: b * 0.6 });
       }
     },
 
@@ -947,12 +948,15 @@
       this.treeGroup.scale.set(overallXZ, overallY, overallXZ);
       this.treeGroup.rotation.z = Math.sin(this.time * 1.4) * 0.025 + wiltTilt;
 
-      // 14 团云冠内芯随成长持续蓬松扩大至 100%
-      var crownPop = Math.max(0, Math.min(1, (g - 0.08) / 0.88));
+      // 5 层羽状神木枝层自下而上逐层优雅绽放！
       for (var cp = 0; cp < this.crownPuffs.length; cp++) {
-        var puff = this.crownPuffs[cp];
-        var breathe = 1 + Math.sin(this.time * 2.2 + puff.ph) * 0.032;
-        puff.mesh.scale.copy(puff.baseScale).multiplyScalar((0.35 + crownPop * 0.65) * breathe);
+        var tier = this.crownPuffs[cp];
+        var tProg = Math.max(0, Math.min(1, (g - tier.revealAt) / 0.24));
+        tier.mesh.visible = tProg > 0.01;
+        if (tier.mesh.visible) {
+          var breathe = 1 + Math.sin(this.time * 2.0 + tier.ph) * 0.025;
+          tier.mesh.scale.set(tProg * breathe, tProg, tProg * breathe);
+        }
       }
 
       // 180 片可爱圆润心形叶片一路萌发到 100%！
