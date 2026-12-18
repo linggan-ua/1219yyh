@@ -172,8 +172,8 @@
       kind: 'note',
       x: laneX,
       y: Math.max(H * 0.30, clientY),
-      vy: -980 - Math.random() * 200,
-      r: 8.5,
+      vy: -680 - Math.random() * 140,
+      r: 14.5,
       color: bloomMode ? '#ffd479' : myColor,
       trail: []
     });
@@ -197,8 +197,8 @@
       kind: 'chord',
       x: originX,
       y: originY - 24,
-      vy: -1020,
-      r: 11,
+      vy: -650,
+      r: 16,
       color: ch.color,
       trail: []
     });
@@ -304,35 +304,42 @@
       ctx.shadowColor = o.color;
       ctx.shadowBlur = 22;
       if (o.kind === 'chord') {
-        // 小太阳光芒
+        // 灿烂 12 道射线小太阳
         ctx.translate(o.x, o.y);
-        ctx.rotate(ts * 0.003);
-        ctx.strokeStyle = o.color;
-        ctx.lineWidth = 2;
-        for (var rIdx = 0; rIdx < 8; rIdx++) {
-          var ra = (rIdx / 8) * Math.PI * 2;
+        ctx.rotate(ts * 0.0025);
+        for (var rIdx = 0; rIdx < 12; rIdx++) {
+          var ra = (rIdx / 12) * Math.PI * 2;
+          var isLong = rIdx % 2 === 0;
+          ctx.strokeStyle = isLong ? '#fff0b8' : '#ffd479';
+          ctx.lineWidth = isLong ? 3 : 2;
           ctx.beginPath();
-          ctx.moveTo(Math.cos(ra) * o.r, Math.sin(ra) * o.r);
-          ctx.lineTo(Math.cos(ra) * (o.r * 1.9), Math.sin(ra) * (o.r * 1.9));
+          ctx.moveTo(Math.cos(ra) * o.r * 0.9, Math.sin(ra) * o.r * 0.9);
+          ctx.lineTo(Math.cos(ra) * o.r * (isLong ? 2.0 : 1.55), Math.sin(ra) * o.r * (isLong ? 2.0 : 1.55));
           ctx.stroke();
         }
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#ffe58f';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(0, 0, o.r * 0.85, 0, Math.PI * 2);
+        ctx.arc(0, 0, o.r * 0.88, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       } else {
-        // 晶莹向上飞出的水滴
+        // 清晰饱满的晶莹大水滴
         ctx.translate(o.x, o.y);
         ctx.fillStyle = o.color;
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(0, -o.r * 1.5);
-        ctx.bezierCurveTo(o.r, -o.r * 0.2, o.r, o.r, 0, o.r);
-        ctx.bezierCurveTo(-o.r, o.r, -o.r, -o.r * 0.2, 0, -o.r * 1.5);
+        ctx.moveTo(0, -o.r * 1.55);
+        ctx.bezierCurveTo(o.r * 1.05, -o.r * 0.2, o.r * 1.02, o.r, 0, o.r * 1.05);
+        ctx.bezierCurveTo(-o.r * 1.02, o.r, -o.r * 1.05, -o.r * 0.2, 0, -o.r * 1.55);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
         ctx.beginPath();
-        ctx.ellipse(-o.r * 0.22, o.r * 0.1, o.r * 0.22, o.r * 0.42, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(-o.r * 0.26, o.r * 0.12, o.r * 0.22, o.r * 0.45, -0.22, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();

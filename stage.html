@@ -437,7 +437,7 @@
       color: seat.color,
       tag: seat.tag,
       label: stageAudio.PENTA_NAMES[(lane || 0) % 5],
-      t: 0, speed: 1.25 + Math.random() * 0.25,
+      t: 0, speed: 0.68 + Math.random() * 0.14,
       trail: []
     });
   }
@@ -452,7 +452,7 @@
     var sx = seat.normX * W;
     var sy = H * 0.91 - Math.sin(seat.normX * Math.PI) * 24;
     var cx = (sx + target.x) * 0.5;
-    var cy = Math.min(sy, target.y) - 90;
+    var cy = Math.min(sy, target.y) - 110;
 
     projectiles.push({
       kind: 'chord',
@@ -462,16 +462,16 @@
       chordId: cId,
       color: chordObj.color,
       tag: seat.tag,
-      label: chordObj.code + ' 和弦',
-      t: 0, speed: 1.15,
+      label: chordObj.code + ' 阳光',
+      t: 0, speed: 0.62,
       trail: []
     });
   }
 
   function onProjectileLand(p) {
     totalContributions++;
-    // 每颗丢进来的音符/和弦都浇灌小草成长（约 22 颗长成完整参天大树，和弦成长加成更高）
-    var stepGrow = p.kind === 'chord' ? 0.085 : 0.048;
+    // 拉长树的生长周期：需要全场持续汇聚约 65~75 颗水滴与阳光，才能从一颗小草缓缓蜕变为参天大树！
+    var stepGrow = p.kind === 'chord' ? 0.026 : 0.015;
     growthTarget = Math.min(1.0, growthTarget + stepGrow);
 
     if (p.kind === 'chord') {
@@ -573,8 +573,8 @@
       var onlineN = Object.keys(seats).length;
       phaseEl.textContent = '星光汇聚中 · 欢迎大家往树上输送音符与和弦';
       phaseEl.classList.remove('bloom');
-      pctEl.textContent = st.chords + ' 和弦 · ' + st.notes + ' 音符';
-      fillEl.style.width = Math.min(100, Math.round((totalContributions / 24) * 100)) + '%';
+      pctEl.textContent = st.chords + ' 阳光 · ' + st.notes + ' 雨露';
+      fillEl.style.width = Math.min(100, Math.round(growthTarget * 100)) + '%';
       chordStrip.innerHTML = '<span>已收录和弦序列：' + chText + '</span><span>已汇聚 ' + onlineN + ' 位观众 · 按 Space 键合曲演奏</span>';
       return;
     }
@@ -618,7 +618,7 @@
     document.getElementById('online-count').textContent = String(onlineCount);
 
     var mode = stageAudio.getMode();
-    var pct = mode === 'symphony' ? Math.round(symphProgress * 100) : (mode === 'finale' || composingPhase ? 100 : Math.min(100, Math.round((totalContributions / 24) * 100)));
+    var pct = mode === 'symphony' ? Math.round(symphProgress * 100) : (mode === 'finale' || composingPhase ? 100 : Math.min(100, Math.round(growthTarget * 100)));
     net.publish('state', {
       mode: composingPhase ? 'composing' : mode,
       wake: pct,
@@ -679,12 +679,12 @@
         var uid = 'sim_' + idx;
         var tag = '#' + String(idx).padStart(2, '0');
         var col = palette[idx % palette.length];
-        if (Math.random() < 0.22) {
+        if (Math.random() < 0.25) {
           launchChordProjectile(uid, tag, col, Math.floor(Math.random() * 4));
         } else {
           launchNoteProjectile(uid, tag, col, Math.floor(Math.random() * 5));
         }
-      }, 360);
+      }, 520);
     } else if (simInterval) {
       clearInterval(simInterval);
       simInterval = null;
@@ -708,64 +708,104 @@
     btnMute.textContent = next ? '已静音' : '音响';
   });
 
-  /** 绘制精致发光水滴（按飞行方向角度旋转，带晶莹高光） */
+  /** 绘制清晰立体的晶莹大水滴（带澄澈水蓝渐变、清晰轮廓与饱满月牙高光） */
   function drawDroplet(x, y, angle, size, color) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle + Math.PI * 0.5);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 18;
 
-    // 柔和外光水滴轮廓
-    ctx.fillStyle = color;
+    // 外层水光晕
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var outer = ctx.createRadialGradient(0, size * 0.1, 2, 0, size * 0.1, size * 2.1);
+    outer.addColorStop(0, color);
+    outer.addColorStop(0.5, 'rgba(59, 240, 255, 0.35)');
+    outer.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = outer;
     ctx.beginPath();
-    ctx.moveTo(0, -size * 1.45);
-    ctx.bezierCurveTo(size * 0.95, -size * 0.25, size * 0.95, size * 0.95, 0, size * 1.0);
-    ctx.bezierCurveTo(-size * 0.95, size * 0.95, -size * 0.95, -size * 0.25, 0, -size * 1.45);
+    ctx.arc(0, size * 0.1, size * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 饱满水滴本体（清晰可见的水晶渐变填充 + 亮白边缘描边）
+    var dg = ctx.createRadialGradient(-size * 0.25, -size * 0.1, size * 0.1, 0, size * 0.2, size * 1.45);
+    dg.addColorStop(0, '#ffffff');
+    dg.addColorStop(0.32, '#aef9ff');
+    dg.addColorStop(0.75, color);
+    dg.addColorStop(1, '#0c63b8');
+
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = dg;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 1.6);
+    ctx.bezierCurveTo(size * 1.08, -size * 0.22, size * 1.05, size * 1.02, 0, size * 1.08);
+    ctx.bezierCurveTo(-size * 1.05, size * 1.02, -size * 1.08, -size * 0.22, 0, -size * 1.6);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    // 内部剔透亮白高光弧
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    // 明显晶莹月牙反光高光
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     ctx.beginPath();
-    ctx.ellipse(-size * 0.22, size * 0.12, size * 0.22, size * 0.44, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(-size * 0.28, size * 0.14, size * 0.22, size * 0.48, -0.22, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  /** 绘制温暖放射小太阳（用于和弦光弹，带 8 道旋转阳光射线） */
+  /** 绘制清晰灿烂的温暖小太阳（12 道长短交替粗壮光芒 + 暖金炽白日核） */
   function drawSunOrb(x, y, size, color, tSec) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 22;
 
-    // 8 道缓慢旋转的柔和阳光射线
-    ctx.rotate(tSec * 2.4);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.0;
+    // 柔和温暖大光晕
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var halo = ctx.createRadialGradient(0, 0, size * 0.3, 0, 0, size * 2.9);
+    halo.addColorStop(0, 'rgba(255, 245, 195, 0.85)');
+    halo.addColorStop(0.4, 'rgba(255, 200, 88, 0.42)');
+    halo.addColorStop(1, 'rgba(255, 160, 50, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 2.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 12 道明显长短交替的旋转金光射线
+    ctx.save();
+    ctx.rotate(tSec * 1.8);
     ctx.lineCap = 'round';
-    for (var i = 0; i < 8; i++) {
-      var a = (i / 8) * Math.PI * 2;
-      var r1 = size * 1.1;
-      var r2 = size * (i % 2 === 0 ? 2.15 : 1.75);
+    ctx.shadowColor = '#ffd479';
+    ctx.shadowBlur = 14;
+    for (var i = 0; i < 12; i++) {
+      var a = (i / 12) * Math.PI * 2;
+      var isLong = (i % 2 === 0);
+      var r1 = size * 0.95;
+      var r2 = size * (isLong ? 2.15 : 1.62);
+      ctx.strokeStyle = isLong ? '#fff0b8' : '#ffd479';
+      ctx.lineWidth = isLong ? 3.2 : 2.1;
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
       ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
       ctx.stroke();
     }
+    ctx.restore();
 
-    // 温暖外晕 + 炽白太阳核
-    var g = ctx.createRadialGradient(0, 0, 1, 0, 0, size * 1.4);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.45, color);
-    g.addColorStop(1, 'rgba(255, 212, 121, 0)');
-    ctx.fillStyle = g;
+    // 灿烂日核本体
+    var coreGrad = ctx.createRadialGradient(-size * 0.15, -size * 0.15, 1, 0, 0, size * 0.95);
+    coreGrad.addColorStop(0, '#ffffff');
+    coreGrad.addColorStop(0.55, '#ffe58f');
+    coreGrad.addColorStop(1, '#ff9f43');
+    ctx.fillStyle = coreGrad;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(0, 0, size * 1.4, 0, Math.PI * 2);
+    ctx.arc(0, 0, size * 0.92, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -901,8 +941,8 @@
     lastTs = ts;
     var tSec = ts * 0.001;
 
-    // 平滑推进「小草 -> 幼树 -> 参天生命之树」生长动画
-    displayGrowth += (growthTarget - displayGrowth) * Math.min(1, dt * 2.2);
+    // 极其舒缓优雅地推进「小草 -> 幼树 -> 参天生命之树」生长动画（延时摄影般自然呼吸）
+    displayGrowth += (growthTarget - displayGrowth) * Math.min(1, dt * 0.72);
     var g = displayGrowth;
     syncSlotPositionsByGrowth(g);
     var fillRatio = g;
@@ -1227,15 +1267,15 @@
       ctx.restore();
 
       if (p.kind === 'chord') {
-        drawSunOrb(px, py, 9.5, p.color, tSec);
+        drawSunOrb(px, py, 16, p.color, tSec);
       } else {
-        drawDroplet(px, py, flyAngle, 7.5, p.color);
+        drawDroplet(px, py, flyAngle, 14.5, p.color);
       }
 
-      ctx.font = '700 11px -apple-system, sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = '700 12px -apple-system, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
       ctx.textAlign = 'center';
-      ctx.fillText(p.tag + ' · ' + p.label, px, py - 18);
+      ctx.fillText(p.tag + ' · ' + p.label, px, py - 34);
     }
 
     // 9. 音浪涟漪与花瓣星雨
