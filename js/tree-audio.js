@@ -190,12 +190,12 @@
         comp.ratio.value = 3.8;
 
         master = ctx.createGain();
-        master.gain.value = muted ? 0.0001 : 0.95;
+        master.gain.value = muted ? 0.0001 : 1.0;
         comp.connect(master);
         master.connect(ctx.destination);
 
         bus = ctx.createGain();
-        bus.gain.value = 0.88;
+        bus.gain.value = 0.94;
         bus.connect(comp);
 
         reverbSend = createHallReverb(ctx, comp, 0.34);
@@ -203,8 +203,20 @@
         noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
         var d = noiseBuf.getChannelData(0);
         for (var k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
+
+        // 防止手机端一段时间不操作后系统自动挂起 AudioContext，确保另一台手机随时能同步响起！
+        try {
+          var keepOsc = ctx.createOscillator();
+          var keepGain = ctx.createGain();
+          keepGain.gain.value = 0.00001;
+          keepOsc.connect(keepGain);
+          keepGain.connect(ctx.destination);
+          keepOsc.start();
+        } catch (e) {}
       }
-      if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        ctx.resume().catch(function () {});
+      }
       return ctx;
     }
 
@@ -730,7 +742,10 @@
         crowdNotes.push(entry);
         if (crowdNotes.length > 96) crowdNotes.shift();
 
-        if (!silent && ctx && !muted) playGrandPiano(midi, ctx.currentTime, 0.9, 0.16, false);
+        if (!silent && !muted) {
+          var c = init();
+          if (c) playGrandPiano(midi, c.currentTime + 0.005, 1.15, 0.38, true);
+        }
         return { slot16: idx, midi: midi, name: name };
       },
 
@@ -742,9 +757,12 @@
         crowdChords.push({ chordId: cId, tag: tag || '观众', color: chordObj.color });
         if (crowdChords.length > 32) crowdChords.shift();
 
-        if (!silent && ctx && !muted) {
-          for (var i = 0; i < chordObj.notes.length; i++) {
-            playGrandPiano(chordObj.notes[i], ctx.currentTime + i * 0.042, 1.0, 0.11, false);
+        if (!silent && !muted) {
+          var c = init();
+          if (c) {
+            for (var i = 0; i < chordObj.notes.length; i++) {
+              playGrandPiano(chordObj.notes[i], c.currentTime + 0.005 + i * 0.038, 1.25, 0.24, true);
+            }
           }
         }
         return chordObj;

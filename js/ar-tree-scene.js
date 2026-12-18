@@ -560,10 +560,10 @@
       this.cloudGroup.add(cloudGlow);
 
       var rainCount = 90;
-      var rainGeo = new THREE.ConeGeometry(0.014, 0.095, 6);
+      var rainGeo = new THREE.ConeGeometry(0.024, 0.19, 6);
       rainGeo.rotateX(Math.PI);
       this.rainMat = new THREE.MeshBasicMaterial({
-        color: 0x8ef9ff, transparent: true, opacity: 0.90,
+        color: 0x8ef9ff, transparent: true, opacity: 0.94,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
       this.rainInstanced = new THREE.InstancedMesh(rainGeo, this.rainMat, rainCount);
@@ -621,21 +621,23 @@
       this.root.add(this.sunBeam);
     },
 
-    _spawnRainBurst: function (count) {
+    _spawnRainBurst: function (count, instantCurtain) {
       for (var i = 0; i < count; i++) {
         var d = this.rainDrops[this.rainCursor % this.rainDrops.length];
         this.rainCursor++;
         d.active = true;
         d.life = 0;
+        // 按下雨水瞬间直接铺开整片多高度雨帘，0ms 肉眼立刻看见大雨倾泻！
+        var dropOffsetY = instantCurtain ? (0.08 + Math.random() * 0.95) : (0.10 + Math.random() * 0.16);
         d.pos.set(
-          this.cloudPos.x + (Math.random() - 0.5) * 0.44,
-          this.cloudPos.y - 0.12 - Math.random() * 0.14,
-          this.cloudPos.z + (Math.random() - 0.5) * 0.34
+          this.cloudPos.x + (Math.random() - 0.5) * 0.56,
+          Math.max(0.25, this.cloudPos.y - dropOffsetY),
+          this.cloudPos.z + (Math.random() - 0.5) * 0.42
         );
         d.vel.set(
-          (-this.cloudPos.x) * 0.30 + (Math.random() - 0.5) * 0.18,
-          -2.15 - Math.random() * 0.85,
-          (-this.cloudPos.z) * 0.30 + (Math.random() - 0.5) * 0.18
+          (-this.cloudPos.x) * 0.28 + (Math.random() - 0.5) * 0.18,
+          -2.45 - Math.random() * 0.9,
+          (-this.cloudPos.z) * 0.28 + (Math.random() - 0.5) * 0.18
         );
       }
     },
@@ -705,13 +707,22 @@
       if (this.goldenTriggered || this.composingPhase || this.audio.getMode() === 'symphony') return;
 
       var now = performance.now();
-      var allowSound = isLocal || (now - this.lastRemoteSoundAt >= 68);
+      var allowSound = isLocal || (now - this.lastRemoteSoundAt >= 32);
       if (!isLocal && allowSound) this.lastRemoteSoundAt = now;
+
+      if (!isLocal) {
+        var nt = document.getElementById('net-text');
+        if (nt) {
+          nt.textContent = (data.tag || '队友') + (data.type === 'rain' ? ' 降下雨水' : ' 洒下阳光');
+          clearTimeout(this._netBadgeTimer);
+          this._netBadgeTimer = setTimeout(function () { nt.textContent = '全场已联动'; }, 1200);
+        }
+      }
 
       if (data.type === 'rain') {
         if (typeof data.tx === 'number') this.cloudTarget.set(data.tx, data.ty, data.tz);
-        this.rainBurst = 1.65;
-        this._spawnRainBurst(28);
+        this.rainBurst = 1.85;
+        this._spawnRainBurst(36, true);
         this.balance = Math.max(-1.0, this.balance - 0.14);
 
         var slotIdx = (typeof data.slotIdx === 'number') ? (data.slotIdx % 16) : Math.floor(Math.random() * 16);
@@ -721,7 +732,7 @@
         this.fruits[slotIdx].mesh.visible = true;
       } else {
         if (typeof data.tx === 'number') this.sunTarget.set(data.tx, data.ty, data.tz);
-        this.sunBurst = 1.65;
+        this.sunBurst = 1.85;
         this.balance = Math.min(1.0, this.balance + 0.14);
 
         var barIdx = this.chordCursor++ % 4;
@@ -735,7 +746,7 @@
     },
 
     _sendUserAction: function (type) {
-      if (!window.AR_TREE_SPACE.started) return;
+      window.AR_TREE_SPACE.started = true;
       if (this.goldenTriggered || this.composingPhase || this.audio.getMode() === 'symphony') return;
 
       this.audio.start();
@@ -841,24 +852,29 @@
         });
       }
 
-      var btnRain = document.getElementById('btn-rain');
-      if (btnRain) {
-        btnRain.addEventListener('pointerdown', function (ev) {
+      // 任意触碰屏幕立刻解锁移动端 Web Audio，确保即使只看屏幕不按按钮也能同步听到队友的声音！
+      window.addEventListener('touchstart', function () { self.audio.start(); }, { passive: true, once: true });
+      window.addEventListener('pointerdown', function () { self.audio.start(); }, { passive: true, once: true });
+
+      function bindInstantBtn(el, type) {
+        if (!el) return;
+        var lastTap = 0;
+        var fire = function (ev) {
+          if (ev.cancelable) ev.preventDefault();
           ev.stopPropagation();
-          self._sendUserAction('rain');
-          btnRain.classList.add('fired');
-          setTimeout(function () { btnRain.classList.remove('fired'); }, 180);
-        });
+          var now = performance.now();
+          if (now - lastTap < 70) return;
+          lastTap = now;
+          self._sendUserAction(type);
+          el.classList.add('fired');
+          setTimeout(function () { el.classList.remove('fired'); }, 150);
+        };
+        el.addEventListener('touchstart', fire, { passive: false });
+        el.addEventListener('pointerdown', fire);
       }
-      var btnSun = document.getElementById('btn-sun');
-      if (btnSun) {
-        btnSun.addEventListener('pointerdown', function (ev) {
-          ev.stopPropagation();
-          self._sendUserAction('sun');
-          btnSun.classList.add('fired');
-          setTimeout(function () { btnSun.classList.remove('fired'); }, 180);
-        });
-      }
+
+      bindInstantBtn(document.getElementById('btn-rain'), 'rain');
+      bindInstantBtn(document.getElementById('btn-sun'), 'sun');
 
       var btnCloseFin = document.getElementById('btn-finale-close');
       if (btnCloseFin) {
@@ -1085,13 +1101,13 @@
         }
       }
 
-      // 7. 3D 乌云平滑移位与倾泻 3D 水滴
-      this.cloudPos.lerp(this.cloudTarget, Math.min(1, dt * 3.8));
+      // 7. 3D 乌云疾速响应移位与倾泻 3D 水滴
+      this.cloudPos.lerp(this.cloudTarget, Math.min(1, dt * 8.5));
       this.cloudGroup.position.copy(this.cloudPos);
       this.cloudGroup.position.y += Math.sin(this.time * 1.9) * 0.035;
       this.rainBurst = Math.max(0, this.rainBurst - dt);
       this.cloudMat.emissiveIntensity = 0.28 + Math.min(1, this.rainBurst) * 0.72;
-      if (this.rainBurst > 0.15 && Math.random() < 0.65) this._spawnRainBurst(4);
+      if (this.rainBurst > 0.15 && Math.random() < 0.75) this._spawnRainBurst(5, false);
 
       for (var ri = 0; ri < this.rainDrops.length; ri++) {
         var rd = this.rainDrops[ri];
@@ -1114,8 +1130,8 @@
       }
       this.rainInstanced.instanceMatrix.needsUpdate = true;
 
-      // 8. 3D 太阳平滑移位、真实动态点光与羽化丁达尔体积光锥精准打树！
-      this.sunPos.lerp(this.sunTarget, Math.min(1, dt * 3.8));
+      // 8. 3D 太阳疾速响应移位、真实动态点光与羽化丁达尔体积光锥精准打树！
+      this.sunPos.lerp(this.sunTarget, Math.min(1, dt * 8.5));
       this.sunGroup.position.copy(this.sunPos);
       this.sunGroup.position.y += Math.cos(this.time * 1.7) * 0.035;
       this.sunRaysGroup.rotation.z = this.time * 0.7;
