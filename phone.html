@@ -43,7 +43,7 @@
     <div class="lane-labels">
       <span>D5</span><span>E5</span><span>F#5</span><span>A5</span><span>B5</span>
     </div>
-    <div class="phone-tip">在上方任意星轨轻点或上划丢音符 · 点击下方星石抛和弦</div>
+    <div class="phone-tip">轻点或上划浇灌「音符雨露」 · 点击下方抛洒「和弦阳光」</div>
     <div class="chord-dock" id="chord-dock">
       <button type="button" class="chord-btn" data-chord="0" style="--cc:#3bf0ff"><b>D</b><small>晴空</small></button>
       <button type="button" class="chord-btn" data-chord="1" style="--cc:#ffd479"><b>A</b><small>星光</small></button>
@@ -169,10 +169,11 @@
 
     var laneX = (lane + 0.5) * (W / 5);
     orbs.push({
+      kind: 'note',
       x: laneX,
       y: Math.max(H * 0.30, clientY),
       vy: -980 - Math.random() * 200,
-      r: 8,
+      r: 8.5,
       color: bloomMode ? '#ffd479' : myColor,
       trail: []
     });
@@ -192,17 +193,15 @@
       chordId: chordId
     });
 
-    // 发射 3 颗并行的和弦星团冲出顶部飞上生命之树！
-    for (var k = -1; k <= 1; k++) {
-      orbs.push({
-        x: originX + k * 18,
-        y: originY - 24,
-        vy: -1040 - Math.abs(k) * 80,
-        r: k === 0 ? 10 : 6.5,
-        color: ch.color,
-        trail: []
-      });
-    }
+    orbs.push({
+      kind: 'chord',
+      x: originX,
+      y: originY - 24,
+      vy: -1020,
+      r: 11,
+      color: ch.color,
+      trail: []
+    });
     rings.push({ x: originX, y: originY, r: 14, a: 1.0, color: ch.color });
   }
 
@@ -294,19 +293,48 @@
       for (var k = 1; k < o.trail.length; k++) {
         var frac = k / o.trail.length;
         ctx.strokeStyle = o.color;
-        ctx.globalAlpha = frac * 0.85;
-        ctx.lineWidth = frac * (o.r * 1.2);
+        ctx.globalAlpha = frac * 0.65;
+        ctx.lineWidth = frac * (o.r * 0.95);
         ctx.beginPath();
         ctx.moveTo(o.trail[k - 1].x, o.trail[k - 1].y);
         ctx.lineTo(o.trail[k].x, o.trail[k].y);
         ctx.stroke();
       }
-      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 1;
       ctx.shadowColor = o.color;
       ctx.shadowBlur = 22;
-      ctx.beginPath();
-      ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (o.kind === 'chord') {
+        // 小太阳光芒
+        ctx.translate(o.x, o.y);
+        ctx.rotate(ts * 0.003);
+        ctx.strokeStyle = o.color;
+        ctx.lineWidth = 2;
+        for (var rIdx = 0; rIdx < 8; rIdx++) {
+          var ra = (rIdx / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ra) * o.r, Math.sin(ra) * o.r);
+          ctx.lineTo(Math.cos(ra) * (o.r * 1.9), Math.sin(ra) * (o.r * 1.9));
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, o.r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // 晶莹向上飞出的水滴
+        ctx.translate(o.x, o.y);
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -o.r * 1.5);
+        ctx.bezierCurveTo(o.r, -o.r * 0.2, o.r, o.r, 0, o.r);
+        ctx.bezierCurveTo(-o.r, o.r, -o.r, -o.r * 0.2, 0, -o.r * 1.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.beginPath();
+        ctx.ellipse(-o.r * 0.22, o.r * 0.1, o.r * 0.22, o.r * 0.42, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 

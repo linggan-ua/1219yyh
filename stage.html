@@ -708,6 +708,101 @@
     btnMute.textContent = next ? '已静音' : '音响';
   });
 
+  /** 绘制精致发光水滴（按飞行方向角度旋转，带晶莹高光） */
+  function drawDroplet(x, y, angle, size, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + Math.PI * 0.5);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18;
+
+    // 柔和外光水滴轮廓
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 1.45);
+    ctx.bezierCurveTo(size * 0.95, -size * 0.25, size * 0.95, size * 0.95, 0, size * 1.0);
+    ctx.bezierCurveTo(-size * 0.95, size * 0.95, -size * 0.95, -size * 0.25, 0, -size * 1.45);
+    ctx.closePath();
+    ctx.fill();
+
+    // 内部剔透亮白高光弧
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.beginPath();
+    ctx.ellipse(-size * 0.22, size * 0.12, size * 0.22, size * 0.44, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** 绘制温暖放射小太阳（用于和弦光弹，带 8 道旋转阳光射线） */
+  function drawSunOrb(x, y, size, color, tSec) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 22;
+
+    // 8 道缓慢旋转的柔和阳光射线
+    ctx.rotate(tSec * 2.4);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * Math.PI * 2;
+      var r1 = size * 1.1;
+      var r2 = size * (i % 2 === 0 ? 2.15 : 1.75);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.stroke();
+    }
+
+    // 温暖外晕 + 炽白太阳核
+    var g = ctx.createRadialGradient(0, 0, 1, 0, 0, size * 1.4);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.45, color);
+    g.addColorStop(1, 'rgba(255, 212, 121, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, size * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** 绘制挂在树梢的精致发光音乐符号（♪ / ♫） */
+  function drawHangingNote(x, y, size, color, isDouble, pulse, isScanning, tSec) {
+    var sway = Math.sin(tSec * 2.6 + x * 0.02) * 0.10;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(sway);
+
+    // 柔和光晕底托
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var glowR = size * (1.7 + pulse * 0.9 + (isScanning ? 0.35 : 0));
+    var hg = ctx.createRadialGradient(0, 0, 2, 0, 0, glowR);
+    hg.addColorStop(0, isScanning ? 'rgba(255, 228, 150, 0.85)' : color);
+    hg.addColorStop(0.5, color);
+    hg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.42 + pulse * 0.45;
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 精致发光音符文字本体（♪ / ♫）
+    var fontPx = Math.round(size * (1.75 + pulse * 0.45 + (isScanning ? 0.2 : 0)));
+    ctx.font = '700 ' + fontPx + 'px -apple-system, "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = isScanning ? '#ffd479' : color;
+    ctx.shadowBlur = 16 + pulse * 14;
+    ctx.fillStyle = isScanning ? '#fff7d6' : '#ffffff';
+    ctx.fillText(isDouble ? '♫' : '♪', 0, 1);
+    ctx.restore();
+  }
+
   /** 绘制初始晶莹嫩芽 / 星光小草（0% 时娇嫩舒展，随着大树长成自然融进树根星草！） */
   function drawSproutGrass(tSec, g) {
     var baseX = W * 0.5;
@@ -1018,37 +1113,23 @@
       ctx.restore();
     }
 
-    // 10. 绘制 16 颗树冠旋律音符果（小草阶段隐藏未种上的空圆环，画面极简纯净！）
+    // 10. 绘制挂在树梢的 16 颗精致发光小音符（♪ / ♫）
     for (var ni = 0; ni < 16; ni++) {
       var nd = slotNodes[ni];
       nd.pulse = Math.max(0, nd.pulse - dt * 2.4);
       var isScanning = (ni === activeSlot16);
 
       if (nd.note) {
-        var r = 9 + nd.pulse * 8 + (isScanning ? 3 : 0);
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = nd.note.color;
-        ctx.globalAlpha = 0.42 + nd.pulse * 0.5;
-        ctx.beginPath();
-        ctx.arc(nd.x, nd.y, r * 2.0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = '#ffffff';
-        ctx.shadowColor = nd.note.color;
-        ctx.shadowBlur = 18;
-        ctx.beginPath();
-        ctx.arc(nd.x, nd.y, r * 0.65, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        var nSize = 13 + nd.pulse * 4;
+        drawHangingNote(nd.x, nd.y, nSize, nd.note.color, ni % 3 === 0, nd.pulse, isScanning, tSec);
 
         ctx.font = '800 11px -apple-system, sans-serif';
-        ctx.fillStyle = isScanning ? '#ffd479' : 'rgba(255,255,255,0.9)';
+        ctx.fillStyle = isScanning ? '#ffd479' : 'rgba(255,255,255,0.92)';
         ctx.textAlign = 'center';
-        ctx.fillText(nd.note.name, nd.x, nd.y - r - 6);
+        ctx.fillText(nd.note.name, nd.x, nd.y - nSize - 8);
         ctx.font = '600 10px -apple-system, sans-serif';
-        ctx.fillStyle = 'rgba(220,235,255,0.65)';
-        ctx.fillText(nd.note.tag, nd.x, nd.y + r + 13);
+        ctx.fillStyle = 'rgba(220,235,255,0.68)';
+        ctx.fillText(nd.note.tag, nd.x, nd.y + nSize + 13);
       } else if (g > 0.35) {
         ctx.strokeStyle = isScanning ? 'rgba(59, 240, 255, 0.72)' : 'rgba(255, 255, 255, 0.16)';
         ctx.lineWidth = isScanning ? 2 : 1.1;
@@ -1111,7 +1192,7 @@
       ctx.restore();
     }
 
-    // 8. 飞向树梢/树根的流星光弹（带音名/和弦标签）
+    // 8. 飞向树梢/树根的「雨露水滴（音符）」与「小太阳（和弦）」
     for (var pi = projectiles.length - 1; pi >= 0; pi--) {
       var p = projectiles[pi];
       p.t += dt * p.speed;
@@ -1123,6 +1204,11 @@
       var u = 1 - p.t;
       var px = u * u * p.sx + 2 * u * p.t * p.cx + p.t * p.t * p.tx;
       var py = u * u * p.sy + 2 * u * p.t * p.cy + p.t * p.t * p.ty;
+      // 计算贝塞尔切线方向，让水滴尖端顺着飞行弧线优雅滑行！
+      var dxdt = 2 * u * (p.cx - p.sx) + 2 * p.t * (p.tx - p.cx);
+      var dydt = 2 * u * (p.cy - p.sy) + 2 * p.t * (p.ty - p.cy);
+      var flyAngle = Math.atan2(dydt, dxdt);
+
       p.trail.push({ x: px, y: py });
       if (p.trail.length > 14) p.trail.shift();
 
@@ -1131,26 +1217,25 @@
       for (var tr = 1; tr < p.trail.length; tr++) {
         var frac = tr / p.trail.length;
         ctx.strokeStyle = p.color;
-        ctx.globalAlpha = frac * 0.82;
-        ctx.lineWidth = frac * (p.kind === 'chord' ? 11 : 7);
+        ctx.globalAlpha = frac * 0.55;
+        ctx.lineWidth = frac * (p.kind === 'chord' ? 8 : 5);
         ctx.beginPath();
         ctx.moveTo(p.trail[tr - 1].x, p.trail[tr - 1].y);
         ctx.lineTo(p.trail[tr].x, p.trail[tr].y);
         ctx.stroke();
       }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 20;
-      ctx.beginPath();
-      ctx.arc(px, py, p.kind === 'chord' ? 8 : 5.5, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
+
+      if (p.kind === 'chord') {
+        drawSunOrb(px, py, 9.5, p.color, tSec);
+      } else {
+        drawDroplet(px, py, flyAngle, 7.5, p.color);
+      }
 
       ctx.font = '700 11px -apple-system, sans-serif';
       ctx.fillStyle = 'rgba(255,255,255,0.92)';
       ctx.textAlign = 'center';
-      ctx.fillText(p.tag + ' · ' + p.label, px, py - 13);
+      ctx.fillText(p.tag + ' · ' + p.label, px, py - 18);
     }
 
     // 9. 音浪涟漪与花瓣星雨
