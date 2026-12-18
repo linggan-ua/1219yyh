@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>音浪星树 · 全场共谱交响大屏</title>
-<link rel="stylesheet" href="css/tree.css?v=11">
-<script src="js/tree-net.js?v=11"></script>
-<script src="js/tree-audio.js?v=11"></script>
+<link rel="stylesheet" href="css/tree.css?v=12">
+<script src="js/tree-net.js?v=12"></script>
+<script src="js/tree-audio.js?v=12"></script>
 </head>
 <body>
 
@@ -22,12 +22,11 @@
     <div class="wake-panel">
       <div class="wake-row">
         <span class="wake-phase" id="wake-phase">星光汇聚中 · 播撒阳光与雨水，滋养小草长成大树</span>
-        <span class="wake-pct" id="wake-pct">0 滴雨水 · 0 缕阳光</span>
       </div>
       <div class="wake-bar"><div class="wake-fill" id="wake-fill"></div></div>
       <div class="wake-milestones" id="chord-strip">
-        <span>已汇聚 0 位观众</span>
-        <span>按空格键或点右上角「合曲演奏」启奏终曲</span>
+        <span>播撒阳光与雨水，唤醒生命之树</span>
+        <span>按 Space 键或点右上角「合曲演奏」启奏终曲</span>
       </div>
     </div>
 
@@ -557,40 +556,34 @@
 
   // ==================== HUD 与实时通信 ====================
   var phaseEl = document.getElementById('wake-phase');
-  var pctEl = document.getElementById('wake-pct');
   var fillEl = document.getElementById('wake-fill');
   var chordStrip = document.getElementById('chord-strip');
 
   function updateHud() {
     var mode = stageAudio.getMode();
-    var onlineN = Object.keys(seats).length;
 
     if (composingPhase) {
       phaseEl.textContent = '阳光与雨水正在化作今晚的专属乐章…';
       phaseEl.classList.add('bloom');
-      pctEl.textContent = '合曲中';
       fillEl.style.width = '100%';
     } else if (mode === 'symphony') {
       var p = Math.round(symphProgress * 100);
       phaseEl.textContent = currentMovName;
       phaseEl.classList.toggle('bloom', isBloom);
-      pctEl.textContent = p + '%';
       fillEl.style.width = p + '%';
     } else if (mode === 'finale') {
       phaseEl.textContent = '今晚专属乐章已诞生 · 可重演或新一轮共创';
       phaseEl.classList.add('bloom');
-      pctEl.textContent = '100%';
       fillEl.style.width = '100%';
     } else {
       phaseEl.textContent = '星光汇聚中 · 播撒阳光与雨水，滋养小草长成大树';
       phaseEl.classList.remove('bloom');
-      pctEl.textContent = rainCount + ' 雨水 · ' + sunCount + ' 阳光';
       fillEl.style.width = Math.min(100, Math.round(growthTarget * 100)) + '%';
-      chordStrip.innerHTML = '<span>已汇聚 ' + onlineN + ' 位观众 · ' + rainCount + ' 滴雨水 · ' + sunCount + ' 缕阳光</span><span>按 Space 键或点右上角「合曲演奏」启奏终曲</span>';
+      chordStrip.innerHTML = '<span>播撒阳光与雨水，唤醒生命之树</span><span>按 Space 键或点右上角「合曲演奏」启奏终曲</span>';
       return;
     }
 
-    chordStrip.innerHTML = '<span>共汇聚 ' + onlineN + ' 位观众</span><span>' + rainCount + ' 滴雨水与 ' + sunCount + ' 缕阳光正在化作今晚的乐章</span>';
+    chordStrip.innerHTML = '<span>生命之树 · 众声共谱</span><span>阳光与雨水正在化作今晚的乐章</span>';
   }
 
   var netDot = document.getElementById('net-dot');

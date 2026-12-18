@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>生命之树 · 播撒阳光与雨水</title>
-<link rel="stylesheet" href="css/tree.css?v=11">
-<script src="js/tree-net.js?v=11"></script>
-<script src="js/tree-audio.js?v=11"></script>
+<link rel="stylesheet" href="css/tree.css?v=12">
+<script src="js/tree-net.js?v=12"></script>
+<script src="js/tree-audio.js?v=12"></script>
 </head>
 <body>
 
@@ -32,7 +32,6 @@
     <div class="phone-sync-card">
       <div class="phone-sync-row">
         <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.08em;">星光汇聚中 · 播撒阳光与雨水</span>
-        <span id="sync-right">已汇聚 <b id="sync-pct">0 份</b></span>
       </div>
       <div class="wake-bar"><div class="wake-fill" id="sync-fill"></div></div>
     </div>
@@ -79,7 +78,6 @@
   var netDot = document.getElementById('net-dot');
   var netText = document.getElementById('net-text');
   var syncPhase = document.getElementById('sync-phase');
-  var syncPct = document.getElementById('sync-pct');
   var syncFill = document.getElementById('sync-fill');
   var phoneWrap = document.getElementById('phone-wrap');
 
@@ -96,13 +94,6 @@
     onMessage: function (topic, data) {
       if (topic === 'state' && data) {
         var w = Math.max(0, Math.min(100, data.wake || 0));
-        if (data.mode === 'gathering') {
-          syncPct.textContent = (data.count || 0) + ' 份';
-        } else if (data.mode === 'composing') {
-          syncPct.textContent = '合曲中';
-        } else {
-          syncPct.textContent = w + '%';
-        }
         syncFill.style.width = w + '%';
         if (data.phase) syncPhase.textContent = data.phase;
         bloomMode = !!data.bloom;
