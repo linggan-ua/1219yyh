@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>生命之树 · 舞台扫码与全场启奏控台</title>
-<script src="js/tree-net.js?v=13"></script>
+<title>生命之树 · 舞台 AR 识别码与全场控台</title>
+<script src="js/tree-net.js?v=14"></script>
 <style>
 :root {
   --cyan: #3bf0ff;
@@ -16,62 +16,73 @@
 * { box-sizing: border-box; }
 html, body {
   margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(36, 56, 118, .42), rgba(4, 6, 16, .98) 68%);
+  background: radial-gradient(circle at 50% 44%, rgba(24, 42, 92, .45), #040610 70%);
   color: var(--fg);
   font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  padding: 36px 28px;
+  padding: 28px 32px;
 }
 .top-bar {
-  width: 100%; max-width: 1120px;
+  width: 100%; max-width: 1200px;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
 }
 .kicker { font-size: 12px; letter-spacing: .28em; color: var(--dim); }
 .title {
-  font-size: 26px; font-weight: 900; letter-spacing: .16em; margin-top: 2px;
-  background: linear-gradient(90deg, #fff, #4ef7c8, var(--gold));
+  font-size: 24px; font-weight: 900; letter-spacing: .16em; margin-top: 2px;
+  background: linear-gradient(90deg, #fff, var(--cyan), var(--gold));
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
 }
 .status-pill {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 8px 16px; border-radius: 999px;
-  background: rgba(10, 15, 32, .7); border: 1px solid var(--line);
+  background: rgba(10, 15, 32, .72); border: 1px solid var(--line);
   font-size: 13px; font-weight: 700;
 }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #ff9f43; box-shadow: 0 0 10px #ff9f43; }
 .dot.online { background: #2ee59d; box-shadow: 0 0 10px #2ee59d; }
 
-.center-card {
-  display: flex; flex-direction: column; align-items: center; gap: 18px;
+/* 中央大屏 AR Pattern 识别码（供全场观众手机盯码稳锚 3D 生命之树！） */
+.center-stage {
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
   text-align: center;
 }
-.qr-frame {
-  padding: 20px; border-radius: 28px; background: #fff;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .6), 0 0 50px rgba(59, 240, 255, .28);
+.marker-frame {
+  background: #fff; padding: 18px; border-radius: 20px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .65), 0 0 56px rgba(59, 240, 255, .24);
 }
-.qr-frame img { width: min(44vh, 320px); height: min(44vh, 320px); display: block; border-radius: 8px; }
-.center-card h1 {
-  margin: 0; font-size: clamp(24px, 3.2vw, 38px); font-weight: 900; letter-spacing: .16em;
+.marker-frame img {
+  display: block; width: min(50vh, 420px); height: min(50vh, 420px); object-fit: contain;
 }
-.center-card p {
-  margin: 0; max-width: 560px; font-size: 15px; color: var(--dim); letter-spacing: .06em;
+.center-stage p {
+  margin: 0; max-width: 640px; font-size: 15px; color: var(--dim); letter-spacing: .08em;
 }
+
+/* 右下角入口二维码（观众扫码进 ar-tree.html 后直接举起对准正中央 AR 码） */
+.qr-corner {
+  position: fixed; right: 28px; bottom: 26px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 14px; border-radius: 18px;
+  background: rgba(10, 15, 32, .82); border: 1px solid rgba(59, 240, 255, .4);
+  backdrop-filter: blur(14px); cursor: pointer;
+  transition: transform .25s ease;
+}
+.qr-corner.large { transform: scale(1.65); transform-origin: bottom right; }
+.qr-box { width: 138px; height: 138px; padding: 8px; border-radius: 10px; background: #fff; }
+.qr-box img { width: 100%; height: 100%; display: block; }
+.qr-corner span { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; color: #fff; }
 
 .conductor-bar {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
 }
 .cta-play {
-  padding: 15px 36px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .85);
-  background: linear-gradient(120deg, #4ef7c8, var(--cyan) 50%, var(--gold));
-  color: #050814; font: 900 16px/1 inherit; letter-spacing: .16em; cursor: pointer;
-  box-shadow: 0 12px 36px rgba(59, 240, 255, .36);
+  padding: 13px 28px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .85);
+  background: linear-gradient(120deg, var(--cyan), var(--gold));
+  color: #050814; font: 900 14.5px/1 inherit; letter-spacing: .12em; cursor: pointer;
 }
-.cta-play:active { transform: scale(.97); }
 .ghost {
-  padding: 13px 22px; border-radius: 999px; cursor: pointer;
-  background: rgba(10, 15, 32, .7); border: 1px solid var(--line);
-  color: var(--fg); font: 700 13px/1 inherit; letter-spacing: .08em;
+  padding: 12px 20px; border-radius: 999px; cursor: pointer;
+  background: rgba(10, 15, 32, .72); border: 1px solid var(--line);
+  color: var(--fg); font: 700 13px/1 inherit; letter-spacing: .06em;
 }
 .ghost.on { background: var(--cyan); color: #050814; border-color: var(--cyan); }
 </style>
@@ -81,7 +92,7 @@ html, body {
 <div class="top-bar">
   <div>
     <div class="kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2</div>
-    <div class="title">共谱生命乐章 · 全场 AR 手机合奏</div>
+    <div class="title">3D AR 生命之树 · 舞台识别码</div>
   </div>
   <div class="status-pill">
     <span class="dot" id="net-dot"></span>
@@ -89,16 +100,22 @@ html, body {
   </div>
 </div>
 
-<div class="center-card">
-  <div class="qr-frame"><img id="qr-img" alt="扫码开启 AR 生命之树"></div>
-  <h1>请扫码开启 AR 生命之树</h1>
-  <p>调大手机音量 · 向眼前的生命之树播撒阳光与雨水 · 等待全场手机同步奏响今晚的生命之歌</p>
+<div class="center-stage">
+  <div class="marker-frame">
+    <img src="assets/patterns/pattern-concert-note.png" alt="AR Pattern 识别码">
+  </div>
+  <p>先扫右下角二维码进入 · 调大手机音量并举起对准中央 AR 识别码 · 全场齐心平衡雨水与阳光，让蓝色生命之树长成金色同步合奏！</p>
 </div>
 
 <div class="conductor-bar">
-  <button type="button" class="cta-play" id="btn-play-all">全场手机同步合曲演奏 (Space)</button>
+  <button type="button" class="cta-play" id="btn-play-all">手动触发金色合奏 (Space)</button>
   <button type="button" class="ghost" id="btn-sim">模拟全场播撒</button>
   <button type="button" class="ghost" id="btn-reset">重置 · 新一轮</button>
+</div>
+
+<div class="qr-corner" id="qr-corner" title="点击放大/还原二维码">
+  <div class="qr-box"><img id="qr-img" alt="扫码进入 3D AR"></div>
+  <span>扫码开启 3D AR（点此放大）</span>
 </div>
 
 <script>
@@ -108,7 +125,11 @@ html, body {
   var room = params.get('room') || '1219';
   var arUrl = new URL('ar-tree.html?room=' + encodeURIComponent(room), location.href).href;
   document.getElementById('qr-img').src =
-    'https://api.qrserver.com/v1/create-qr-code/?size=420x420&margin=6&data=' + encodeURIComponent(arUrl);
+    'https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=6&data=' + encodeURIComponent(arUrl);
+
+  document.getElementById('qr-corner').addEventListener('click', function () {
+    this.classList.toggle('large');
+  });
 
   var netDot = document.getElementById('net-dot');
   var netText = document.getElementById('net-text');
@@ -117,7 +138,7 @@ html, body {
     role: 'host',
     onStatus: function (st) {
       netDot.classList.toggle('online', st === 'online');
-      netText.textContent = st === 'online' ? '全场同步通道已就绪' : '连接中…';
+      netText.textContent = st === 'online' ? '全场联动通道已就绪' : '连接中…';
     }
   });
   net.connect();
@@ -126,8 +147,8 @@ html, body {
     var seed = Math.floor(Date.now() % 1000000);
     net.publish('cmd', { action: 'symphony', seed: seed });
     var btn = document.getElementById('btn-play-all');
-    btn.textContent = '已向全场手机发出启奏指令！';
-    setTimeout(function () { btn.textContent = '全场手机同步合曲演奏 (Space)'; }, 2600);
+    btn.textContent = '已触发全场金色同步合奏！';
+    setTimeout(function () { btn.textContent = '手动触发金色合奏 (Space)'; }, 2600);
   }
 
   document.getElementById('btn-play-all').addEventListener('click', triggerAllPhonesPlay);
@@ -143,7 +164,7 @@ html, body {
   });
 
   var simTimer = null;
-  var PALETTE = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
+  var simFlip = 0;
   var btnSim = document.getElementById('btn-sim');
   btnSim.addEventListener('click', function () {
     if (simTimer) {
@@ -152,18 +173,21 @@ html, body {
     } else {
       btnSim.classList.add('on'); btnSim.textContent = '停止模拟';
       simTimer = setInterval(function () {
-        var idx = Math.floor(Math.random() * 24) + 1;
-        net.publish('shoot', {
-          kind: Math.random() < 0.25 ? 'chord' : 'note',
-          visual: Math.random() < 0.48 ? 'sun' : 'droplet',
-          uid: 'sim_' + idx,
-          tag: '#' + String(idx).padStart(2, '0'),
-          color: PALETTE[idx % PALETTE.length],
+        simFlip++;
+        // 交替模拟观众按雨水与阳光，展示乌云/太阳随机移位 + 蓝树加速长成金树自动合奏！
+        var type = (simFlip % 2 === 0) ? 'rain' : 'sun';
+        net.publish('weather', {
+          type: type,
+          uid: 'sim_' + (simFlip % 20),
+          tag: '#' + String((simFlip % 20) + 1).padStart(2, '0'),
+          tx: Number(((Math.random() - 0.5) * 1.75).toFixed(2)),
+          ty: Number((1.62 + Math.random() * 0.48).toFixed(2)),
+          tz: Number(((Math.random() - 0.5) * 0.72).toFixed(2)),
           lane: Math.floor(Math.random() * 5),
           chordId: Math.floor(Math.random() * 4),
           slotIdx: Math.floor(Math.random() * 16)
         });
-      }, 480);
+      }, 520);
     }
   });
 })();
