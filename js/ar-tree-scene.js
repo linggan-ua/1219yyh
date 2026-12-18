@@ -13,20 +13,20 @@
   var THREE = AFRAME.THREE;
   var UP_VEC = new THREE.Vector3(0, 1, 0);
 
-  // 4 种生态光影材质色调
-  var COL_WHITE_WILT_TRUNK  = new THREE.Color(0xcbd5e1);
-  var COL_WHITE_WILT_LEAF   = new THREE.Color(0xeef4fa);
-  var COL_BLACK_BURN_TRUNK  = new THREE.Color(0x1e1817);
-  var COL_BLACK_BURN_LEAF   = new THREE.Color(0x2a2120);
-  var COL_BLUE_HEALTH_TRUNK = new THREE.Color(0x2b8ec4);
-  var COL_BLUE_HEALTH_LEAF  = new THREE.Color(0x4be8ff);
-  var COL_GOLD_BLOOM_TRUNK  = new THREE.Color(0xd99b38);
-  var COL_GOLD_BLOOM_LEAF   = new THREE.Color(0xffe896);
+  // 4 种高级生态光影色调（古木沉稳树干 + 梦幻发光花叶冠，彻底告别荧光塑料感！）
+  var COL_WHITE_WILT_TRUNK  = new THREE.Color(0x9aa6b2);
+  var COL_WHITE_WILT_LEAF   = new THREE.Color(0xeef5fc);
+  var COL_BLACK_BURN_TRUNK  = new THREE.Color(0x161211);
+  var COL_BLACK_BURN_LEAF   = new THREE.Color(0x2a2220);
+  var COL_BLUE_HEALTH_TRUNK = new THREE.Color(0x2d3f59);
+  var COL_BLUE_HEALTH_LEAF  = new THREE.Color(0x63e6ff);
+  var COL_GOLD_BLOOM_TRUNK  = new THREE.Color(0x5c4223);
+  var COL_GOLD_BLOOM_LEAF   = new THREE.Color(0xffe696);
 
-  var COL_EMISSIVE_WILT = new THREE.Color(0x64748b);
-  var COL_EMISSIVE_BURN = new THREE.Color(0x160704);
-  var COL_EMISSIVE_BLUE = new THREE.Color(0x1688e8);
-  var COL_EMISSIVE_GOLD = new THREE.Color(0xf0a020);
+  var COL_EMISSIVE_WILT = new THREE.Color(0x5a6875);
+  var COL_EMISSIVE_BURN = new THREE.Color(0x0c0503);
+  var COL_EMISSIVE_BLUE = new THREE.Color(0x2298f5);
+  var COL_EMISSIVE_GOLD = new THREE.Color(0xffb830);
 
   /** 程序化高清贴图 1：纵向木纹凹凸图 + 发光生命树液脉络图 */
   function makeBarkTextures() {
@@ -192,6 +192,116 @@
     return new THREE.CanvasTexture(c);
   }
 
+  /** 程序化高清贴图 6：手绘水彩级蓬松花叶团纹理（替代多边形球，打造《奥日》/《阿凡达》绝美云冠！） */
+  function makePainterlyFoliageTex() {
+    var c = document.createElement('canvas');
+    c.width = c.height = 256;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+
+    // 底层柔和云雾光晕
+    var bg = ctx.createRadialGradient(128, 128, 12, 128, 128, 118);
+    bg.addColorStop(0, 'rgba(255,255,255,0.62)');
+    bg.addColorStop(0.55, 'rgba(215,244,255,0.34)');
+    bg.addColorStop(1, 'rgba(180,225,255,0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(128, 128, 118, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 28 片手绘错落柔和花叶叠层，边缘轻盈通透！
+    for (var i = 0; i < 28; i++) {
+      var a = i * 2.39996;
+      var r = 14 + Math.sqrt(i / 28) * 78;
+      var lx = 128 + Math.cos(a) * r;
+      var ly = 128 + Math.sin(a) * r * 0.84;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(a + 0.5);
+      var lg = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+      lg.addColorStop(0, 'rgba(255,255,255,0.92)');
+      lg.addColorStop(0.6, 'rgba(220,248,255,0.68)');
+      lg.addColorStop(1, 'rgba(190,235,255,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22 + (i % 4) * 4, 12 + (i % 3) * 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** 程序化高清贴图 7：宫崎骏动画质感手绘棉花糖体积云朵贴图（彻底告别塑料灰球！） */
+  function makeSoftCloudTex() {
+    var c = document.createElement('canvas');
+    c.width = c.height = 256;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+
+    // 上部银白受光、下部靛蓝柔和阴影的蓬松云团
+    var puffs = [
+      [128, 126, 78, 'rgba(218,232,250,0.82)', 'rgba(92,118,158,0.0)'],
+      [82, 142, 62, 'rgba(195,215,242,0.76)', 'rgba(72,96,136,0.0)'],
+      [174, 140, 64, 'rgba(202,222,246,0.76)', 'rgba(76,102,142,0.0)'],
+      [112, 98, 56, 'rgba(238,246,255,0.85)', 'rgba(120,148,186,0.0)'],
+      [152, 102, 54, 'rgba(232,242,255,0.82)', 'rgba(115,142,182,0.0)'],
+      [128, 158, 68, 'rgba(118,144,185,0.68)', 'rgba(58,80,120,0.0)']
+    ];
+    for (var i = 0; i < puffs.length; i++) {
+      var p = puffs[i];
+      var g = ctx.createRadialGradient(p[0], p[1] - 10, 8, p[0], p[1], p[2]);
+      g.addColorStop(0, p[3]);
+      g.addColorStop(0.55, 'rgba(148,174,212,0.42)');
+      g.addColorStop(1, p[4]);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], p[2], 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** 程序化高清贴图 8：电影光学羽化太阳星芒贴图（彻底告别海胆刺猬锥体！） */
+  function makeSolarFlareTex() {
+    var c = document.createElement('canvas');
+    c.width = c.height = 256;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.translate(128, 128);
+
+    // 宽广柔和暖金大气日冕
+    var halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 124);
+    halo.addColorStop(0, 'rgba(255,255,245,1)');
+    halo.addColorStop(0.18, 'rgba(255,238,175,0.92)');
+    halo.addColorStop(0.45, 'rgba(255,196,88,0.38)');
+    halo.addColorStop(0.78, 'rgba(255,160,55,0.08)');
+    halo.addColorStop(1, 'rgba(255,140,40,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, 124, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 12 道极度羽化的电影星芒射线
+    for (var i = 0; i < 12; i++) {
+      ctx.save();
+      ctx.rotate((i / 12) * Math.PI * 2);
+      var len = i % 2 === 0 ? 118 : 82;
+      var rg = ctx.createLinearGradient(0, 0, 0, -len);
+      rg.addColorStop(0, 'rgba(255,252,230,0.85)');
+      rg.addColorStop(0.45, 'rgba(255,222,135,0.28)');
+      rg.addColorStop(1, 'rgba(255,200,100,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(0, -len);
+      ctx.lineTo(4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
   /** 创建微微拱起的 3D 立体弯曲叶片几何体（比平片更有立体受光层次！） */
   function makeCurvedLeafGeo() {
     var geo = new THREE.PlaneGeometry(0.14, 0.17, 2, 3);
@@ -274,6 +384,9 @@
       this.barkTex = makeBarkTextures();
       this.leafTex = makeLeafTexture();
       this.blossomTex = makeBlossomTexture();
+      this.foliageTex = makePainterlyFoliageTex();
+      this.cloudTex = makeSoftCloudTex();
+      this.solarTex = makeSolarFlareTex();
       this.glowTex = makeGlowTex();
       this.beamTex = makeSunbeamTex();
 
@@ -492,35 +605,32 @@
 
       growCurveBranch(new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(0, 1, 0), 0.56, 0.098, 0, 3, 2.3);
 
-      // 2.2 32 团蓬松伞状 3D 风格化树冠叶团（彻底告别稀疏散架，形成饱满梦幻的艺术圣树剪影！）
-      var clusterGeo = makeFoliageClusterGeo();
-      this.canopyClusterMat = new THREE.MeshStandardMaterial({
+      // 2.2 42 层手绘蓬松水彩花叶云冠（彻底废弃多边形土豆球，呈现《奥日》/《阿凡达》级如云似雾绝美圣树！）
+      this.canopyClusterMat = new THREE.SpriteMaterial({
+        map: this.foliageTex,
         color: COL_BLUE_HEALTH_LEAF.clone(),
-        emissive: COL_EMISSIVE_BLUE.clone(),
-        emissiveIntensity: 0.46,
-        roughness: 0.48,
-        metalness: 0.08,
         transparent: true,
-        opacity: 0.88
+        opacity: 0.78,
+        depthWrite: false
       });
       this.canopyClusters = [];
-      for (var cl = 0; cl < 32; cl++) {
+      for (var cl = 0; cl < 42; cl++) {
         var ctp = tips[cl % tips.length] || new THREE.Vector3(0, 1.25, 0);
-        var cAng = (cl / 32) * Math.PI * 2;
-        var cm = new THREE.Mesh(clusterGeo, this.canopyClusterMat);
-        var cx = cl < 4 ? (Math.cos(cAng) * 0.16) : (ctp.x + Math.cos(cAng) * 0.14);
-        var cy = cl < 4 ? (1.36 + (cl % 2) * 0.10) : (ctp.y + 0.06 + (cl % 3) * 0.05);
-        var cz = cl < 4 ? (Math.sin(cAng) * 0.16) : (ctp.z + Math.sin(cAng) * 0.14);
+        var cAng = (cl / 42) * Math.PI * 2;
+        var cm = new THREE.Sprite(this.canopyClusterMat);
+        var isCrownTop = cl < 8;
+        var cx = isCrownTop ? (Math.cos(cAng) * 0.24) : (ctp.x + Math.cos(cAng) * 0.16);
+        var cy = isCrownTop ? (1.36 + (cl % 3) * 0.09) : (ctp.y + 0.04 + (cl % 3) * 0.07);
+        var cz = isCrownTop ? (Math.sin(cAng) * 0.24) : (ctp.z + Math.sin(cAng) * 0.16);
         cm.position.set(cx, cy, cz);
-        cm.rotation.set(cl * 0.4, cl * 0.9, cl * 0.3);
-        var baseR = cl < 4 ? 0.34 : (0.18 + (cl % 4) * 0.048);
+        var baseR = isCrownTop ? 0.68 : (0.44 + (cl % 4) * 0.09);
         cm.visible = false;
         this.treeGroup.add(cm);
         this.canopyClusters.push({
           mesh: cm,
           basePos: cm.position.clone(),
           baseR: baseR,
-          revealAt: 0.22 + (cl / 32) * 0.62,
+          revealAt: 0.20 + (cl / 42) * 0.65,
           ph: cl * 0.55
         });
       }
@@ -693,52 +803,44 @@
       }
     },
 
-    /** 精雕 14 球层次体积 3D 乌云 + 云内闪电脉冲 + InstancedMesh 90 颗晶莹 3D 水滴 */
+    /** 宫崎骏手绘质感 16 层柔和体积 3D 云团（彻底告别灰塑料球！）+ InstancedMesh 90 颗水晶雨滴 */
     _build3DCloudAndRain: function () {
       this.cloudGroup = new THREE.Group();
       this.cloudGroup.position.copy(this.cloudPos);
       this.root.add(this.cloudGroup);
 
-      this.cloudMat = new THREE.MeshStandardMaterial({
-        color: 0x4b5d78, emissive: 0x1b3c64, emissiveIntensity: 0.38,
-        roughness: 0.80, metalness: 0.08, transparent: true, opacity: 0.95
+      this.cloudMat = new THREE.SpriteMaterial({
+        map: this.cloudTex, color: 0xbfd8f5, transparent: true, opacity: 0.88, depthWrite: false
       });
-      var puffCoords = [
-        [0, 0.06, 0, 0.24],
-        [-0.22, -0.02, 0.04, 0.18],
-        [0.23, -0.01, -0.03, 0.19],
-        [-0.10, 0.15, -0.03, 0.17],
-        [0.12, 0.14, 0.05, 0.16],
-        [0.02, -0.05, 0.14, 0.15],
-        [-0.03, -0.05, -0.14, 0.15],
-        [-0.34, -0.06, -0.02, 0.12],
-        [0.35, -0.05, 0.03, 0.13],
-        [0.0, 0.21, 0.02, 0.13],
-        [-0.18, 0.08, 0.12, 0.12],
-        [0.18, 0.07, -0.11, 0.12],
-        [-0.12, -0.06, -0.10, 0.11],
-        [0.14, -0.06, 0.11, 0.11]
+      var puffLayout = [
+        [0, 0.05, 0, 0.72],
+        [-0.24, -0.02, 0.06, 0.56],
+        [0.25, -0.01, -0.04, 0.58],
+        [-0.12, 0.12, -0.06, 0.52],
+        [0.14, 0.11, 0.07, 0.50],
+        [-0.36, -0.06, -0.03, 0.42],
+        [0.37, -0.05, 0.04, 0.44],
+        [0.02, -0.05, 0.16, 0.48],
+        [-0.04, -0.05, -0.15, 0.46]
       ];
-      var puffGeo = new THREE.SphereGeometry(1, 14, 12);
-      for (var i = 0; i < puffCoords.length; i++) {
-        var pc = puffCoords[i];
-        var m = new THREE.Mesh(puffGeo, this.cloudMat);
-        m.position.set(pc[0], pc[1], pc[2]);
-        m.scale.setScalar(pc[3]);
-        this.cloudGroup.add(m);
+      for (var i = 0; i < puffLayout.length; i++) {
+        var pl = puffLayout[i];
+        var sp = new THREE.Sprite(this.cloudMat);
+        sp.position.set(pl[0], pl[1], pl[2]);
+        sp.scale.set(pl[3] * 1.15, pl[3] * 0.78, 1);
+        this.cloudGroup.add(sp);
       }
 
-      // 乌云内部闪电脉冲点光 + 云底青蓝雨幕晕
       this.cloudFlashLight = new THREE.PointLight(0x88eeff, 0, 3.2, 2.0);
       this.cloudFlashLight.position.set(0, -0.06, 0);
       this.cloudGroup.add(this.cloudFlashLight);
 
       var cloudGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: this.glowTex, color: 0x5ce1ff, transparent: true, opacity: 0.42,
+        map: this.glowTex, color: 0x5ce1ff, transparent: true, opacity: 0.36,
         blending: THREE.AdditiveBlending, depthWrite: false
       }));
-      cloudGlow.position.y = -0.11;
-      cloudGlow.scale.set(0.92, 0.36, 1);
+      cloudGlow.position.y = -0.10;
+      cloudGlow.scale.set(1.05, 0.36, 1);
       this.cloudGroup.add(cloudGlow);
 
       var rainCount = 90;
@@ -759,55 +861,38 @@
       this.rainCursor = 0;
     },
 
-    /** 精雕多层 3D 太阳：熔金日核 + 双层反向旋转镂空日冕环 + 16道长短光刺 + 羽化丁达尔光束 */
+    /** 电影光学级神圣暖阳（珍珠光核 + 羽化星芒日冕 + 宽广暖金大气晕 + 丁达尔光束，彻底告别刺猬硬锥！） */
     _build3DSunAndBeam: function () {
       this.sunGroup = new THREE.Group();
       this.sunGroup.position.copy(this.sunPos);
       this.root.add(this.sunGroup);
 
+      // 柔和珍珠暖白核心
       var sunCore = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 22, 18),
-        new THREE.MeshBasicMaterial({ color: 0xfff9db })
+        new THREE.SphereGeometry(0.11, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfffef2 })
       );
       this.sunGroup.add(sunCore);
 
-      // 双层精雕反向旋转日冕光环
-      this.sunRing1 = new THREE.Mesh(
-        new THREE.TorusGeometry(0.24, 0.012, 8, 36),
-        new THREE.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
-      );
-      this.sunRing2 = new THREE.Mesh(
-        new THREE.TorusGeometry(0.31, 0.008, 8, 40),
-        new THREE.MeshBasicMaterial({ color: 0xffb830, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
-      );
-      this.sunRing2.rotation.x = Math.PI * 0.32;
-      this.sunGroup.add(this.sunRing1);
-      this.sunGroup.add(this.sunRing2);
-
-      this.sunCorona = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: this.glowTex, color: 0xffc847, transparent: true, opacity: 0.88,
-        blending: THREE.AdditiveBlending, depthWrite: false
-      }));
-      this.sunCorona.scale.setScalar(1.08);
-      this.sunGroup.add(this.sunCorona);
-
-      this.sunRaysGroup = new THREE.Group();
-      var rayMat = new THREE.MeshBasicMaterial({
-        color: 0xffe89c, transparent: true, opacity: 0.84,
+      // 旋转羽化电影星芒日冕（零硬边！）
+      this.sunFlareMat = new THREE.SpriteMaterial({
+        map: this.solarTex, color: 0xffe8a3, transparent: true, opacity: 0.96,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      for (var i = 0; i < 16; i++) {
-        var isLong = i % 2 === 0;
-        var rayGeo = new THREE.ConeGeometry(isLong ? 0.022 : 0.014, isLong ? 0.22 : 0.14, 4);
-        rayGeo.translate(0, isLong ? 0.29 : 0.24, 0);
-        var rm = new THREE.Mesh(rayGeo, rayMat);
-        rm.rotation.z = (i / 16) * Math.PI * 2;
-        this.sunRaysGroup.add(rm);
-      }
-      this.sunGroup.add(this.sunRaysGroup);
+      this.sunFlare = new THREE.Sprite(this.sunFlareMat);
+      this.sunFlare.scale.setScalar(1.05);
+      this.sunGroup.add(this.sunFlare);
+
+      // 外层宽广温柔暖金大气光晕
+      this.sunCorona = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.glowTex, color: 0xffb840, transparent: true, opacity: 0.65,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      this.sunCorona.scale.setScalar(1.55);
+      this.sunGroup.add(this.sunCorona);
 
       // 羽化丁达尔 3D 太阳体积光束圆锥
-      var beamGeo = new THREE.CylinderGeometry(0.10, 0.78, 1.0, 20, 1, true);
+      var beamGeo = new THREE.CylinderGeometry(0.10, 0.82, 1.0, 20, 1, true);
       beamGeo.translate(0, -0.5, 0);
       this.sunBeamMat = new THREE.MeshBasicMaterial({
         map: this.beamTex, color: 0xffe082, transparent: true, opacity: 0.28,
@@ -1223,7 +1308,6 @@
       this.leafMat.color.copy(leafCol);
       this.leafMat.emissive.copy(emCol);
       this.canopyClusterMat.color.copy(leafCol);
-      this.canopyClusterMat.emissive.copy(emCol);
       this.sproutStemMat.color.copy(leafCol);
       this.sproutLeafMat.color.copy(leafCol);
       this.poolMat.color.copy(leafCol);
@@ -1371,7 +1455,7 @@
       this.cloudGroup.position.copy(this.cloudPos);
       this.cloudGroup.position.y += Math.sin(this.time * 1.9) * 0.035;
       this.rainBurst = Math.max(0, this.rainBurst - dt);
-      this.cloudMat.emissiveIntensity = 0.28 + Math.min(1, this.rainBurst) * 0.72;
+      this.cloudMat.opacity = 0.80 + Math.min(1, this.rainBurst) * 0.18;
       this.cloudFlashLight.intensity = this.rainBurst > 0.5 && Math.random() < 0.25 ? 2.8 : Math.max(0, this.cloudFlashLight.intensity - dt * 12);
       if (this.rainBurst > 0.15 && Math.random() < 0.75) this._spawnRainBurst(5, false);
 
@@ -1396,18 +1480,16 @@
       }
       this.rainInstanced.instanceMatrix.needsUpdate = true;
 
-      // 8. 3D 太阳疾速响应移位、真实动态点光与羽化丁达尔体积光锥精准打树！
+      // 8. 电影光学级 3D 太阳移位、缓慢旋光日冕与丁达尔体积光锥
       this.sunPos.lerp(this.sunTarget, Math.min(1, dt * 8.5));
       this.sunGroup.position.copy(this.sunPos);
       this.sunGroup.position.y += Math.cos(this.time * 1.7) * 0.035;
-      this.sunRaysGroup.rotation.z = this.time * 0.7;
-      this.sunRing1.rotation.y = this.time * 0.9;
-      this.sunRing1.rotation.x = Math.sin(this.time * 0.6) * 0.35;
-      this.sunRing2.rotation.z = -this.time * 1.1;
       this.sunBurst = Math.max(0, this.sunBurst - dt);
 
       var sunBoost = Math.min(1, this.sunBurst);
-      this.sunCorona.scale.setScalar(0.95 + sunBoost * 0.42 + Math.sin(this.time * 3.2) * 0.06);
+      this.sunFlareMat.rotation = this.time * 0.28;
+      this.sunFlare.scale.setScalar(1.05 + sunBoost * 0.35 + Math.sin(this.time * 2.6) * 0.05);
+      this.sunCorona.scale.setScalar(1.55 + sunBoost * 0.50 + Math.sin(this.time * 3.2) * 0.08);
       this.sunLight.position.copy(this.sunGroup.position);
       this.sunLight.intensity = 1.6 + sunBoost * 2.8 + Math.max(0, this.displayBalance) * 1.5;
 

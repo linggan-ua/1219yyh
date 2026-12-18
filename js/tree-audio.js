@@ -192,11 +192,11 @@
         master = ctx.createGain();
         master.gain.value = muted ? 0.0001 : 0.96;
 
-        // 全局温暖柔化低通滤波器：彻底切掉刺耳高频毛刺，让大喇叭出来的声音像毛毡三角钢琴般圆润丝滑！
+        // 全局极致温暖低通滤波器 (980Hz)：像给大喇叭罩上一层丝绒毛毡，彻底消除一切尖锐刺耳感！
         var warmMasterFlt = ctx.createBiquadFilter();
         warmMasterFlt.type = 'lowpass';
-        warmMasterFlt.frequency.value = 1680;
-        warmMasterFlt.Q.value = 0.6;
+        warmMasterFlt.frequency.value = 980;
+        warmMasterFlt.Q.value = 0.5;
 
         comp.connect(warmMasterFlt);
         warmMasterFlt.connect(master);
@@ -230,10 +230,9 @@
 
     // ---------- 高表现力音乐厅乐器组（清脆、通透、饱满、绝不刺耳！） ----------
 
-    /** 1. 极度柔和圆润的音乐厅毛毡钢琴 (Felt Grand Piano：纯正弦主音 + 极克制暖泛音 + 柔和起音) */
+    /** 1. 极致柔和圆润的毛毡弱音钢琴 (Soft Felt Piano：38ms 丝滑淡入，零尖锐泛音！) */
     function playGrandPiano(midi, t, dur, vol, bright) {
-      // 柔和限制极高刺耳音区，确保大喇叭播出来始终圆润悦耳
-      var safeMidi = midi > 84 ? (midi - 12) : midi;
+      var safeMidi = midi > 79 ? (midi - 12) : midi;
       var freq = mtof(safeMidi);
 
       var o1 = ctx.createOscillator();
@@ -244,19 +243,18 @@
       o2.type = 'sine';
       o2.frequency.setValueAtTime(freq * 2, t);
       var g2 = ctx.createGain();
-      g2.gain.setValueAtTime(bright ? 0.16 : 0.10, t);
-      g2.gain.exponentialRampToValueAtTime(0.01, t + Math.min(0.42, dur));
+      g2.gain.setValueAtTime(bright ? 0.08 : 0.04, t);
+      g2.gain.exponentialRampToValueAtTime(0.005, t + Math.min(0.45, dur));
 
       var flt = ctx.createBiquadFilter();
       flt.type = 'lowpass';
-      flt.frequency.setValueAtTime(bright ? 1850 : 1250, t);
-      flt.frequency.exponentialRampToValueAtTime(620, t + dur);
+      flt.frequency.setValueAtTime(bright ? 1050 : 780, t);
+      flt.frequency.exponentialRampToValueAtTime(460, t + dur);
 
       var env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      // 柔和的 22ms 毛毡琴槌起音，彻底消除尖锐“叮”声！
-      env.gain.linearRampToValueAtTime(vol, t + 0.022);
-      env.gain.exponentialRampToValueAtTime(vol * 0.42, t + Math.min(0.55, dur * 0.45));
+      env.gain.linearRampToValueAtTime(vol, t + 0.038);
+      env.gain.exponentialRampToValueAtTime(vol * 0.48, t + Math.min(0.60, dur * 0.48));
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       o1.connect(flt);
@@ -265,37 +263,28 @@
       env.connect(bus);
       env.connect(reverbSend);
 
-      o1.start(t); o1.stop(t + dur + 0.06);
-      o2.start(t); o2.stop(t + dur + 0.06);
+      o1.start(t); o1.stop(t + dur + 0.08);
+      o2.start(t); o2.stop(t + dur + 0.08);
     }
 
-    /** 2. 温润柔和的星光竖琴 / 柔音马林巴（彻底去除尖锐金属非谐波，圆润通透！） */
+    /** 2. 丝绒柔音竖琴（纯正弦温润泛音，如水波般柔和圆润！） */
     function playGlockenspiel(midi, t, dur, vol) {
-      var safeMidi = midi > 86 ? (midi - 12) : midi;
+      var safeMidi = midi > 81 ? (midi - 12) : midi;
       var freq = mtof(safeMidi);
       var o1 = ctx.createOscillator();
       o1.type = 'sine';
       o1.frequency.setValueAtTime(freq, t);
 
-      var o2 = ctx.createOscillator();
-      o2.type = 'triangle';
-      o2.frequency.setValueAtTime(freq * 2, t);
-      var g2 = ctx.createGain();
-      g2.gain.setValueAtTime(0.06, t);
-      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.20);
-
       var env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
-      env.gain.linearRampToValueAtTime(vol * 0.85, t + 0.018);
+      env.gain.linearRampToValueAtTime(vol * 0.78, t + 0.032);
       env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
       o1.connect(env);
-      o2.connect(g2); g2.connect(env);
       env.connect(bus);
       env.connect(reverbSend);
 
-      o1.start(t); o1.stop(t + dur + 0.05);
-      o2.start(t); o2.stop(t + 0.22);
+      o1.start(t); o1.stop(t + dur + 0.06);
     }
 
     /** 3. 12 音水晶竖琴大刮奏 (Harp Glissando：高潮前最令人起鸡皮疙瘩的电影过门！) */
@@ -382,32 +371,29 @@
       o.start(t); o.stop(t + 0.32);
     }
 
-    /** 7. 温暖清脆的 2/4 拍交响军鼓（赋予副歌与高潮强烈的律动前进感！） */
+    /** 7. 极柔和绒槌鼓（低通柔化，绝不刺耳） */
     function playWarmSnare(t, vol) {
-      // 鼓腔基音
       var o = ctx.createOscillator();
       var og = ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(215, t);
-      o.frequency.exponentialRampToValueAtTime(115, t + 0.06);
-      og.gain.setValueAtTime(vol * 0.65, t);
-      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+      o.type = 'sine';
+      o.frequency.setValueAtTime(165, t);
+      o.frequency.exponentialRampToValueAtTime(92, t + 0.07);
+      og.gain.setValueAtTime(vol * 0.52, t);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
       o.connect(og); og.connect(bus);
-      o.start(t); o.stop(t + 0.12);
+      o.start(t); o.stop(t + 0.13);
 
-      // 柔和响弦沙声
       if (noiseBuf) {
         var n = ctx.createBufferSource();
         n.buffer = noiseBuf;
-        var bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = 2600;
-        bp.Q.value = 0.9;
+        var lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 780;
         var ng = ctx.createGain();
-        ng.gain.setValueAtTime(vol * 0.72, t);
-        ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-        n.connect(bp); bp.connect(ng); ng.connect(bus); ng.connect(reverbSend);
-        n.start(t); n.stop(t + 0.18);
+        ng.gain.setValueAtTime(vol * 0.35, t);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        n.connect(lp); lp.connect(ng); ng.connect(bus); ng.connect(reverbSend);
+        n.start(t); n.stop(t + 0.16);
       }
     }
 
