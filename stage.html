@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>音浪星树 · 全场共谱交响大屏</title>
-<link rel="stylesheet" href="css/tree.css?v=9">
-<script src="js/tree-net.js?v=9"></script>
-<script src="js/tree-audio.js?v=9"></script>
+<link rel="stylesheet" href="css/tree.css?v=10">
+<script src="js/tree-net.js?v=10"></script>
+<script src="js/tree-audio.js?v=10"></script>
 </head>
 <body>
 
@@ -988,16 +988,16 @@
       ctx.fill();
     }
 
-    // 2. 时光扫描光柱（树长出枝冠后柔和显现）
+    // 2. 时光扫描光柱（仅在「合曲演奏」阶段璀璨亮起，逐个点亮音符！）
+    var isPlayingSymphony = (stageAudio.getMode() === 'symphony');
     var curNode = slotNodes[activeSlot16];
-    if (curNode && g > 0.15) {
-      var beamAlpha = Math.min(1, (g - 0.15) / 0.35);
+    if (curNode && isPlayingSymphony) {
       var beamGrad = ctx.createLinearGradient(curNode.x, H * 0.15, curNode.x, H * 0.85);
       beamGrad.addColorStop(0, 'rgba(255, 212, 121, 0)');
-      beamGrad.addColorStop(0.45, isBloom ? ('rgba(255, 212, 121, ' + (0.22 * beamAlpha).toFixed(3) + ')') : ('rgba(59, 240, 255, ' + (0.13 * beamAlpha).toFixed(3) + ')'));
+      beamGrad.addColorStop(0.45, isBloom ? 'rgba(255, 212, 121, 0.24)' : 'rgba(59, 240, 255, 0.16)');
       beamGrad.addColorStop(1, 'rgba(255, 212, 121, 0)');
       ctx.fillStyle = beamGrad;
-      ctx.fillRect(curNode.x - 24, H * 0.14, 48, H * 0.72);
+      ctx.fillRect(curNode.x - 26, H * 0.14, 52, H * 0.72);
     }
 
     // 3. 树底星池水光波纹（随成长由小星潭扩大成光海星池）
@@ -1178,7 +1178,7 @@
     for (var ni = 0; ni < 16; ni++) {
       var nd = slotNodes[ni];
       nd.pulse = Math.max(0, nd.pulse - dt * 2.4);
-      var isScanning = (ni === activeSlot16);
+      var isScanning = isPlayingSymphony && (ni === activeSlot16);
 
       if (nd.note) {
         var nSize = 13 + nd.pulse * 4;

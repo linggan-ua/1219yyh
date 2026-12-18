@@ -356,29 +356,9 @@
       }
     }
 
-    /** 收集期：安静清澈，仅轻弹大家刚挂在树上的音符 */
-    function renderGatherStep(slot16, t) {
-      var bar4 = Math.floor(slot16 / 4);
-      var chordObj = CHORD_LIBRARY[displayChord4[bar4] % CHORD_LIBRARY.length];
-      var list = noteSlots[slot16];
-      var hasCrowd = list && list.length > 0;
-
-      if (hasCrowd) {
-        playGrandPiano(list[list.length - 1].midi, t, beatDur * 1.6, 0.17, false);
-      }
-
-      if (callbacks.onScanStep) {
-        var delayMs = Math.max(0, (t - ctx.currentTime) * 1000);
-        setTimeout(function () {
-          callbacks.onScanStep({
-            mode: 'gathering',
-            slot16: slot16,
-            bar4: bar4,
-            chord: chordObj,
-            hasCrowdNote: hasCrowd
-          });
-        }, delayMs);
-      }
+    /** 收集期：彻底静默，绝不自动循环重复播放；仅在新音符/和弦落树瞬间轻响确认，等待「合曲演奏」统一启奏！ */
+    function renderGatherStep() {
+      // 收集阶段不自动发声也不自动扫树
     }
 
     /**
@@ -638,9 +618,9 @@
       if (!running || !ctx) return;
       while (nextStepTime < ctx.currentTime + 0.15) {
         if (mode === 'gathering') {
-          renderGatherStep(gatherSlot, nextStepTime);
-          gatherSlot = (gatherSlot + 1) % 16;
-          nextStepTime += beatDur;
+          // 收集期保持安静等待，不自动重复循环播放
+          nextStepTime = ctx.currentTime + 0.4;
+          break;
         } else if (mode === 'symphony') {
           renderSymphonySub(symphBar, symphSub, nextStepTime);
           // 尾声最后 3 小节自然渐慢（Ritardando），极度温柔动人地落幕！
