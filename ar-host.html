@@ -42,35 +42,45 @@ html, body {
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #ff9f43; box-shadow: 0 0 10px #ff9f43; }
 .dot.online { background: #2ee59d; box-shadow: 0 0 10px #2ee59d; }
 
-/* 中央大屏 AR Pattern 识别码（供全场观众手机盯码稳锚 3D 生命之树！） */
+/* 中央左右并排双码区：左「① 扫码开启 3D AR 二维码」 -> 右「② AR Pattern 识别码」 */
 .center-stage {
-  display: flex; flex-direction: column; align-items: center; gap: 16px;
-  text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 22px;
+  text-align: center; width: 100%; max-width: 1120px;
+}
+.codes-row {
+  display: flex; align-items: center; justify-content: center;
+  gap: clamp(22px, 4vw, 60px); flex-wrap: wrap;
+}
+.code-col {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.code-step {
+  font-size: 14px; font-weight: 800; letter-spacing: .16em; color: var(--cyan);
+}
+.code-col.right .code-step { color: var(--gold); }
+.qr-frame {
+  background: #fff; padding: 18px; border-radius: 20px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .65), 0 0 48px rgba(59, 240, 255, .28);
+  cursor: pointer; transition: transform .25s ease;
+}
+.qr-frame.large { transform: scale(1.22); }
+.qr-frame img {
+  display: block; width: min(44vh, 360px); height: min(44vh, 360px); object-fit: contain;
 }
 .marker-frame {
   background: #fff; padding: 18px; border-radius: 20px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .65), 0 0 56px rgba(59, 240, 255, .24);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .65), 0 0 56px rgba(255, 212, 121, .28);
 }
 .marker-frame img {
-  display: block; width: min(50vh, 420px); height: min(50vh, 420px); object-fit: contain;
+  display: block; width: min(44vh, 360px); height: min(44vh, 360px); object-fit: contain;
+}
+.codes-arrow {
+  font-size: 32px; font-weight: 300; color: rgba(255, 255, 255, .36);
+  user-select: none;
 }
 .center-stage p {
-  margin: 0; max-width: 640px; font-size: 15px; color: var(--dim); letter-spacing: .08em;
+  margin: 0; max-width: 720px; font-size: 15px; color: var(--dim); letter-spacing: .08em;
 }
-
-/* 右下角入口二维码（观众扫码进 ar-tree.html 后直接举起对准正中央 AR 码） */
-.qr-corner {
-  position: fixed; right: 28px; bottom: 26px;
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 14px; border-radius: 18px;
-  background: rgba(10, 15, 32, .82); border: 1px solid rgba(59, 240, 255, .4);
-  backdrop-filter: blur(14px); cursor: pointer;
-  transition: transform .25s ease;
-}
-.qr-corner.large { transform: scale(1.65); transform-origin: bottom right; }
-.qr-box { width: 138px; height: 138px; padding: 8px; border-radius: 10px; background: #fff; }
-.qr-box img { width: 100%; height: 100%; display: block; }
-.qr-corner span { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; color: #fff; }
 
 .conductor-bar {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
@@ -102,10 +112,22 @@ html, body {
 </div>
 
 <div class="center-stage">
-  <div class="marker-frame">
-    <img src="assets/patterns/pattern-concert-note.png" alt="AR Pattern 识别码">
+  <div class="codes-row">
+    <div class="code-col left">
+      <div class="code-step">① 微信/相机扫码进入 3D AR</div>
+      <div class="qr-frame" id="qr-corner" title="点击放大/还原二维码">
+        <img id="qr-img" alt="扫码进入 3D AR">
+      </div>
+    </div>
+    <div class="codes-arrow" aria-hidden="true">→</div>
+    <div class="code-col right">
+      <div class="code-step">② 开启镜头对准此 AR 识别码</div>
+      <div class="marker-frame">
+        <img src="assets/patterns/pattern-concert-note.png" alt="AR Pattern 识别码">
+      </div>
+    </div>
   </div>
-  <p>先扫右下角二维码进入 · 举起手机对准中央 AR 识别码 · 全场齐心平衡雨水与阳光，让蓝色生命之树长成金色，由舞台主音响奏响生命之歌！</p>
+  <p>先扫左侧二维码进入 · 再举起手机对准右侧 AR 识别码 · 全场齐心平衡雨水与阳光，让蓝色生命之树长成金色，由舞台主音响奏响生命之歌！</p>
 </div>
 
 <div class="conductor-bar">
@@ -113,11 +135,6 @@ html, body {
   <button type="button" class="ghost" id="btn-play-all">手动触发金色合奏 (Space)</button>
   <button type="button" class="ghost" id="btn-sim">模拟全场播撒</button>
   <button type="button" class="ghost" id="btn-reset">重置 · 新一轮</button>
-</div>
-
-<div class="qr-corner" id="qr-corner" title="点击放大/还原二维码">
-  <div class="qr-box"><img id="qr-img" alt="扫码进入 3D AR"></div>
-  <span>扫码开启 3D AR（点此放大）</span>
 </div>
 
 <script>
