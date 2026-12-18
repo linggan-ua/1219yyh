@@ -37,17 +37,12 @@
     </div>
   </div>
 
-  <!-- 底部：星轨与4枚星石，向大屏播撒阳光与雨水 -->
+  <!-- 底部：雨水与阳光双按钮 -->
   <div class="phone-bottom-dock">
-    <div class="lane-labels">
-      <span>D5</span><span>E5</span><span>F#5</span><span>A5</span><span>B5</span>
-    </div>
-    <div class="phone-tip">轻点/上划星轨或点击下方星石 · 播撒阳光与雨水滋养大树</div>
-    <div class="chord-dock" id="chord-dock">
-      <button type="button" class="chord-btn" data-chord="0" style="--cc:#3bf0ff"><b>D</b><small>晴空</small></button>
-      <button type="button" class="chord-btn" data-chord="1" style="--cc:#ffd479"><b>A</b><small>星光</small></button>
-      <button type="button" class="chord-btn" data-chord="2" style="--cc:#a78bfa"><b>Bm</b><small>微光</small></button>
-      <button type="button" class="chord-btn" data-chord="3" style="--cc:#ff4fa3"><b>G</b><small>暖风</small></button>
+    <div class="phone-tip">轻点/上划屏幕或点击下方按钮 · 播撒阳光与雨水</div>
+    <div class="chord-dock" id="chord-dock" style="grid-template-columns:repeat(2,1fr);max-width:340px;gap:12px;">
+      <button type="button" class="chord-btn" data-drop="droplet" style="--cc:#3bf0ff;flex-direction:row;gap:8px;border-radius:999px;padding:12px;"><small style="font-size:16px;margin:0">💧</small><b>雨水</b></button>
+      <button type="button" class="chord-btn" data-drop="sun" style="--cc:#ffd479;flex-direction:row;gap:8px;border-radius:999px;padding:12px;"><small style="font-size:16px;margin:0">☀️</small><b>阳光</b></button>
     </div>
   </div>
 </div>
@@ -200,15 +195,21 @@
     rings.push({ x: originX, y: originY, r: 14, a: 1.0, color: ch.color });
   }
 
-  // 底部 4 枚和弦星石点击事件
-  var chordBtns = document.querySelectorAll('[data-chord]');
-  chordBtns.forEach(function (btn) {
+  // 底部「雨水 / 阳光」双按钮事件
+  var dropBtns = document.querySelectorAll('[data-drop]');
+  dropBtns.forEach(function (btn) {
     btn.addEventListener('pointerdown', function (ev) {
       ev.stopPropagation();
       phoneAudio.init();
-      var cid = parseInt(btn.getAttribute('data-chord'), 10) || 0;
+      var vis = btn.getAttribute('data-drop') || 'droplet';
       var rect = btn.getBoundingClientRect();
-      fireChordCluster(cid, rect.left + rect.width * 0.5, rect.top);
+      var ox = rect.left + rect.width * 0.5;
+      var oy = rect.top;
+      if (vis === 'sun') {
+        fireChordCluster(Math.floor(Math.random() * 4), ox, oy);
+      } else {
+        fireNoteOrb(ox, oy);
+      }
       btn.classList.add('fired');
       setTimeout(function () { btn.classList.remove('fired'); }, 220);
     });

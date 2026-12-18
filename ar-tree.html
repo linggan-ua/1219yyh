@@ -121,21 +121,22 @@ body.sky-mode .ar-vignette {
   text-shadow: 0 1px 10px rgba(0, 0, 0, .9);
 }
 .stone-dock {
-  width: 100%; max-width: 390px;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  width: 100%; max-width: 340px;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
   pointer-events: auto;
 }
 .stone-btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 9px 4px; border-radius: 14px; cursor: pointer;
-  background: rgba(8, 13, 28, .68);
-  border: 1.5px solid color-mix(in srgb, var(--cc) 55%, transparent);
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
+  padding: 13px 12px; border-radius: 999px; cursor: pointer;
+  background: rgba(8, 13, 28, .72);
+  border: 1.5px solid color-mix(in srgb, var(--cc) 62%, transparent);
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--cc) 18%, transparent);
   color: #fff; font-family: inherit;
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   transition: transform .14s ease, box-shadow .14s ease;
 }
-.stone-btn b { font-size: 14px; font-weight: 800; color: var(--cc); }
-.stone-btn small { font-size: 10px; color: rgba(255, 255, 255, .74); margin-top: 2px; }
+.stone-btn b { font-size: 15px; font-weight: 800; color: var(--cc); letter-spacing: .12em; }
+.stone-btn small { font-size: 15px; line-height: 1; }
 .stone-btn:active, .stone-btn.fired {
   transform: scale(.93) translateY(-4px);
   box-shadow: 0 0 22px color-mix(in srgb, var(--cc) 70%, transparent);
@@ -228,12 +229,10 @@ body.sky-mode .ar-vignette {
 </div>
 
 <div class="ar-bottom">
-  <div class="ar-tip">轻点或向上划动屏幕 · 向眼前的生命之树播撒阳光与雨水</div>
+  <div class="ar-tip">点击下方按钮或轻划屏幕 · 播撒阳光与雨水</div>
   <div class="stone-dock" id="stone-dock">
-    <button type="button" class="stone-btn" data-chord="0" style="--cc:#3bf0ff"><b>晴空</b><small>轻洒</small></button>
-    <button type="button" class="stone-btn" data-chord="1" style="--cc:#ffd479"><b>星光</b><small>轻洒</small></button>
-    <button type="button" class="stone-btn" data-chord="2" style="--cc:#a78bfa"><b>微光</b><small>轻洒</small></button>
-    <button type="button" class="stone-btn" data-chord="3" style="--cc:#ff4fa3"><b>暖风</b><small>轻洒</small></button>
+    <button type="button" class="stone-btn" data-drop="droplet" style="--cc:#3bf0ff"><small>💧</small><b>雨水</b></button>
+    <button type="button" class="stone-btn" data-drop="sun" style="--cc:#ffd479"><small>☀️</small><b>阳光</b></button>
   </div>
   <div class="host-bar" id="host-bar">
     <button type="button" class="host-cta" id="btn-host-play">全场同步合曲演奏</button>
@@ -678,24 +677,26 @@ body.sky-mode .ar-vignette {
   var started = false;
   var lastFireAt = 0;
 
-  function fireUserDrop(x, y, kind, chordId) {
+  function fireUserDrop(x, y, forcedVisual) {
     if (!started) return;
     var now = performance.now();
     if (now - lastFireAt < 120) return;
     lastFireAt = now;
 
     audio.start();
-    var lane = Math.max(0, Math.min(4, Math.floor((x / W) * 5)));
-    var vis = Math.random() < 0.48 ? 'sun' : 'droplet';
+    var vis = forcedVisual || (Math.random() < 0.48 ? 'sun' : 'droplet');
+    var kind = (vis === 'sun') ? 'chord' : 'note';
+    var lane = Math.floor(Math.random() * 5);
+    var chordId = Math.floor(Math.random() * 4);
     var slotIdx = pickSlot();
     var payload = {
-      kind: kind || 'note',
+      kind: kind,
       visual: vis,
       uid: uid,
       tag: myTag,
-      color: myColor,
+      color: vis === 'sun' ? '#ffd479' : myColor,
       lane: lane,
-      chordId: chordId || 0,
+      chordId: chordId,
       slotIdx: slotIdx,
       ox: x, oy: y
     };
@@ -705,13 +706,13 @@ body.sky-mode .ar-vignette {
     net.publish('shoot', payload);
   }
 
-  var stoneBtns = document.querySelectorAll('[data-chord]');
+  var stoneBtns = document.querySelectorAll('[data-drop]');
   stoneBtns.forEach(function (btn) {
     btn.addEventListener('pointerdown', function (ev) {
       ev.stopPropagation();
-      var cid = parseInt(btn.getAttribute('data-chord'), 10) || 0;
+      var vis = btn.getAttribute('data-drop') || 'droplet';
       var rect = btn.getBoundingClientRect();
-      fireUserDrop(rect.left + rect.width * 0.5, rect.top, 'chord', cid);
+      fireUserDrop(rect.left + rect.width * 0.5, rect.top, vis);
       btn.classList.add('fired');
       setTimeout(function () { btn.classList.remove('fired'); }, 200);
     });
@@ -722,7 +723,7 @@ body.sky-mode .ar-vignette {
     if (!started) return;
     if (ev.target && ev.target.closest && (ev.target.closest('.ar-actions') || ev.target.closest('.stone-dock') || ev.target.closest('.host-bar') || ev.target.closest('.ar-finale'))) return;
     touchPos[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
-    fireUserDrop(ev.clientX, ev.clientY, 'note', 0);
+    fireUserDrop(ev.clientX, ev.clientY, null);
   }, { passive: true });
 
   window.addEventListener('pointermove', function (ev) {
@@ -730,7 +731,7 @@ body.sky-mode .ar-vignette {
     if (!t || !started) return;
     if (t.y - ev.clientY > 64) {
       t.x = ev.clientX; t.y = ev.clientY;
-      fireUserDrop(ev.clientX, ev.clientY, 'note', 0);
+      fireUserDrop(ev.clientX, ev.clientY, null);
     }
   }, { passive: true });
   window.addEventListener('pointerup', function (ev) { delete touchPos[ev.pointerId]; }, { passive: true });
