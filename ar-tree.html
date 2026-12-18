@@ -119,11 +119,19 @@ body.sky-mode .ar-vignette {
 .ar-tip {
   font-size: 11.5px; letter-spacing: .10em; color: rgba(255, 255, 255, .82);
   text-shadow: 0 1px 10px rgba(0, 0, 0, .9);
+  transition: opacity .4s ease, transform .4s ease;
 }
 .stone-dock {
   width: 100%; max-width: 340px;
   display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
   pointer-events: auto;
+  transition: opacity .4s ease, transform .4s ease;
+}
+.ar-bottom.playing-hide .ar-tip,
+.ar-bottom.playing-hide .stone-dock {
+  opacity: 0;
+  transform: translateY(18px);
+  pointer-events: none;
 }
 .stone-btn {
   display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px;
@@ -537,6 +545,10 @@ body.sky-mode .ar-vignette {
 
   function updateHud() {
     var mode = audio.getMode();
+    var arBottom = document.querySelector('.ar-bottom');
+    var hideControls = composingPhase || mode === 'symphony' || mode === 'finale';
+    if (arBottom) arBottom.classList.toggle('playing-hide', hideControls);
+
     if (composingPhase) {
       phaseEl.textContent = '阳光与雨水正在化作今晚的专属乐章…';
       phaseEl.classList.add('bloom');
@@ -679,6 +691,7 @@ body.sky-mode .ar-vignette {
 
   function fireUserDrop(x, y, forcedVisual) {
     if (!started) return;
+    if (composingPhase || audio.getMode() === 'symphony') return;
     var now = performance.now();
     if (now - lastFireAt < 120) return;
     lastFireAt = now;

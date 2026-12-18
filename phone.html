@@ -89,6 +89,14 @@
     onMessage: function (topic, data) {
       if (topic === 'state' && data) {
         var w = Math.max(0, Math.min(100, data.wake || 0));
+        var hideDock = (data.mode === 'composing' || data.mode === 'symphony' || data.mode === 'finale');
+        var dock = document.querySelector('.phone-bottom-dock');
+        if (dock) {
+          dock.style.transition = 'opacity .4s ease, transform .4s ease';
+          dock.style.opacity = hideDock ? '0' : '1';
+          dock.style.transform = hideDock ? 'translateY(18px)' : 'translateY(0)';
+          dock.style.pointerEvents = hideDock ? 'none' : '';
+        }
         syncFill.style.width = w + '%';
         if (data.phase) syncPhase.textContent = data.phase;
         bloomMode = !!data.bloom;
