@@ -80,16 +80,17 @@
     var running = false;
     var timer = null;
 
-    var bpm = 104;
-    var stepDur = (60 / bpm) * 0.5; // 1 个八分音符（每小节 4 拍 = 8 步，16 拍 = 32 步? 为让大屏 16 颗星果清晰对应，每步 = 1 拍四分音符的半拍 -> 16 拍 = 4 小节 × 4 拍！）
-    var beatDur = 60 / bpm;         // 1 拍 ≈ 0.577s，16 拍 ≈ 9.23s 一轮扫树，从容优美！
+    var bpm = 96;
+    var stepDur = (60 / bpm) * 0.5; // 1 个八分音符 ≈ 0.3125s
+    var beatDur = 60 / bpm;         // 1 拍 = 0.625s，1 小节 = 2.5s，40 小节完整交响 = 100s！
 
-    // 模式：'gathering' (观众持续往树上丢音符/和弦) | 'symphony' (完整4乐章交响盛演) | 'finale' (演出圆满落幕，循环温柔尾韵)
+    // 模式：'gathering' (观众持续往树上丢音符/和弦) | 'symphony' (完整40小节六段落交响盛演) | 'finale' (演出圆满落幕)
     var mode = 'gathering';
     var nextStepTime = 0;
     var gatherStep = 0;      // 0..15（16 拍树冠槽位）
-    var symphBar = 0;        // 0..15（完整交响曲 16 小节，64 拍 ≈ 37s，含优雅收尾 ≈ 42s）
+    var symphBar = 0;        // 0..39（40 小节 ≈ 1分40秒）
     var symphSub = 0;        // 0..7（每小节 8 个八分音符子步）
+    var TOTAL_SYMPH_BARS = 40;
 
     // 树上由观众共同种下的真实乐谱数据：
     // 1) 4 个和弦槽（对应 4 小节的和声进行）
@@ -299,70 +300,97 @@
       }
     }
 
-    /** 2) 乐曲诞生盛演期：把大家种下的 4 和弦 + 16 拍旋律发展成完整 4 乐章交响曲！ */
-    function renderSymphonySub(bar16, sub8, t) {
-      var bar4 = bar16 % 4;
+    /** 2) 乐曲诞生盛演期：40 小节（~1分42秒）完整六段落交响发展，起承转合跌宕起伏！ */
+    function renderSymphonySub(barIdx, sub8, t) {
+      var bar4 = barIdx % 4;
       var chordObj = CHORD_LIBRARY[chordSlots[bar4] % CHORD_LIBRARY.length];
-      var isMov1 = bar16 < 4;                 // I. 初心（钢琴独奏）
-      var isMov2 = bar16 >= 4 && bar16 < 8;   // II. 生长（弦乐 + 大提琴 + 竖琴流动）
-      var isMov3 = bar16 >= 8 && bar16 < 14;  // III. 绽放（史诗高潮全编制）
-      var isMov4 = bar16 >= 14;               // IV. 余韵（温柔星海收束）
 
-      var movName = isMov1 ? '乐章 I · 初心（钢琴奏响共创旋律）'
-        : (isMov2 ? '乐章 II · 生长（弦乐与竖琴交织）'
-          : (isMov3 ? '乐章 III · 生命绽放（交响高潮变奏）'
-            : '乐章 IV · 星海余韵（今晚乐章诞生）'));
+      var isMov1 = barIdx < 8;                    // I. 星光初语（钢琴独奏，后4小节加柔美左手伴奏）
+      var isMov2 = barIdx >= 8 && barIdx < 16;    // II. 枝叶生长（弦乐 + 大提琴 + 流动竖琴）
+      var isMov3 = barIdx >= 16 && barIdx < 24;   // III. 初次绽放（首次高潮变奏 + 柔和交响鼓）
+      var isMov4 = barIdx >= 24 && barIdx < 28;   // IV. 星空呼吸（静谧空灵八音盒间奏蓄力）
+      var isMov5 = barIdx >= 28 && barIdx < 36;   // V. 终极生命绽放（全编制史诗二次爆发）
+      var isMov6 = barIdx >= 36;                  // VI. 星海余韵（逐层渐弱温柔收束）
+
+      var movName = isMov1 ? '乐章 I · 星光初语（钢琴奏响共创旋律）'
+        : (isMov2 ? '乐章 II · 枝叶生长（弦乐与竖琴交织）'
+          : (isMov3 ? '乐章 III · 初次绽放（星光变奏展开）'
+            : (isMov4 ? '乐章 IV · 星空呼吸（静谧八音盒间奏）'
+              : (isMov5 ? '乐章 V · 终极生命绽放（全编制交响高潮）'
+                : '乐章 VI · 星海余韵（今晚乐章诞生）'))));
 
       // 1. 和声铺底与大提琴低音
       if (sub8 === 0) {
         if (isMov1) {
-          playStringsPad(chordObj.notes, t, stepDur * 8.2, 0.07, false);
+          if (barIdx >= 4) playStringsPad(chordObj.notes, t, stepDur * 8.4, 0.065, false);
         } else if (isMov2) {
-          playStringsPad(chordObj.notes, t, stepDur * 8.4, 0.13, false);
-          playCelloBass(chordObj.notes[0], t, stepDur * 7.8, 0.18);
+          playStringsPad(chordObj.notes, t, stepDur * 8.4, 0.125, false);
+          playCelloBass(chordObj.notes[0], t, stepDur * 7.8, 0.17);
         } else if (isMov3) {
-          playStringsPad(chordObj.notes, t, stepDur * 8.4, 0.16, true);
-          playCelloBass(chordObj.notes[0], t, stepDur * 3.8, 0.22);
+          playStringsPad(chordObj.notes, t, stepDur * 8.4, 0.15, true);
+          playCelloBass(chordObj.notes[0], t, stepDur * 3.8, 0.20);
+        } else if (isMov4) {
+          playStringsPad(chordObj.notes, t, stepDur * 8.6, 0.085, false);
+        } else if (isMov5) {
+          playStringsPad(chordObj.notes, t, stepDur * 8.4, 0.18, true);
+          playCelloBass(chordObj.notes[0], t, stepDur * 3.8, 0.24);
         } else {
-          // 尾声温暖收束在明亮 D 主和弦或最后和弦
-          var endChord = (bar16 === 15) ? CHORD_LIBRARY[0] : chordObj;
-          playStringsPad(endChord.notes, t, stepDur * 10.5, 0.12, false);
-          playCelloBass(endChord.notes[0], t, stepDur * 9.5, 0.15);
+          var endChord = (barIdx === 39) ? CHORD_LIBRARY[0] : chordObj;
+          var fadeK = Math.max(0.45, 1 - (barIdx - 36) * 0.18);
+          playStringsPad(endChord.notes, t, stepDur * 10.5, 0.12 * fadeK, false);
+          if (barIdx < 39) playCelloBass(endChord.notes[0], t, stepDur * 8.5, 0.14 * fadeK);
         }
       }
-      if (isMov3 && sub8 === 4) {
-        playCelloBass(chordObj.notes[0] + 12, t, stepDur * 3.6, 0.18);
+      if ((isMov3 || isMov5) && sub8 === 4) {
+        playCelloBass(chordObj.notes[0] + 12, t, stepDur * 3.6, isMov5 ? 0.21 : 0.17);
       }
 
-      // 2. 流动竖琴伴奏琶音（乐章 II / III 解锁，极大提升电影配乐高级感！）
-      if (isMov2 || isMov3) {
+      // 2. 流动钢琴/竖琴分解伴奏
+      if ((isMov1 && barIdx >= 4) || isMov2 || isMov3 || isMov5) {
         var arpIdx = [1, 2, 3, 2, 1, 3, 2, 3][sub8];
-        var arpMidi = chordObj.notes[arpIdx] + (sub8 >= 4 ? 12 : 0);
-        playPiano(arpMidi, t, stepDur * 2.2, isMov3 ? 0.085 : 0.065);
+        var octShift = (isMov3 || isMov5) && sub8 >= 4 ? 12 : 0;
+        var arpMidi = chordObj.notes[arpIdx] + octShift;
+        var arpVol = isMov1 ? 0.05 : (isMov2 ? 0.068 : (isMov5 ? 0.095 : 0.08));
+        playPiano(arpMidi, t, stepDur * 2.2, arpVol);
+      } else if (isMov4 && sub8 % 2 === 1) {
+        // 间奏：清透高音八音盒星尘点缀
+        var boxNote = chordObj.notes[1 + (sub8 % 3)] + 24;
+        playPiano(boxNote, t, stepDur * 2.5, 0.075);
       }
 
-      // 3. 演奏大家亲手种在树上的 16 拍核心旋律（偶数子步 = 对应 16 拍枝位）
+      // 3. 演奏大家亲手种在树上的 16 拍核心旋律（偶数子步对应 16 拍树冠星果）
       if (sub8 % 2 === 0) {
         var slot16 = bar4 * 4 + (sub8 / 2);
         var info = getSlotMelodyMidi(slot16, chordObj, true);
 
         if (isMov1) {
-          // 钢琴清澈独奏大家种下的原汁原味旋律
-          playPiano(info.midi, t, stepDur * 3.4, info.fromCrowd ? 0.28 : 0.14);
-          if (info.extra) playPiano(info.extra, t + 0.025, stepDur * 2.4, 0.11);
+          playPiano(info.midi, t, stepDur * 3.6, info.fromCrowd ? 0.27 : 0.14);
+          if (info.extra) playPiano(info.extra, t + 0.025, stepDur * 2.4, 0.10);
         } else if (isMov2) {
-          // 钢琴 + 温暖弦乐主奏双层齐奏
-          playPiano(info.midi, t, stepDur * 3.2, 0.20);
-          playLeadSynth(info.midi, t, stepDur * 3.6, 0.16, false);
+          playPiano(info.midi, t, stepDur * 3.3, 0.19);
+          playLeadSynth(info.midi, t, stepDur * 3.8, 0.16, false);
         } else if (isMov3) {
-          // 史诗高潮：宽广主奏 + 高八度星光变奏！
-          playLeadSynth(info.midi, t, stepDur * 3.5, 0.21, true);
-          playPiano(info.midi + 12, t, stepDur * 2.8, 0.15);
+          playLeadSynth(info.midi, t, stepDur * 3.6, 0.20, true);
+          if (barIdx >= 20) playPiano(info.midi + 12, t, stepDur * 2.8, 0.13);
           if (info.extra) playPiano(info.extra, t, stepDur * 2.5, 0.10);
-        } else if (bar16 === 14 || sub8 === 0) {
-          // 尾声温柔回放最后几颗星光音符，并在最终拍优雅收束到 D6
-          var finalMidi = (bar16 === 15) ? 86 : info.midi;
-          playPiano(finalMidi, t, stepDur * 6.5, 0.22);
+        } else if (isMov4) {
+          // 静谧星空八音盒高八度轻弹大家种下的旋律
+          playPiano(info.midi + 12, t, stepDur * 4.2, 0.16);
+        } else if (isMov5) {
+          // 终极二次爆发：双层宽广史诗主奏 + 璀璨高八度星光齐鸣！
+          playLeadSynth(info.midi, t, stepDur * 3.6, 0.22, true);
+          playLeadSynth(info.midi + 12, t + 0.015, stepDur * 3.2, 0.11, true);
+          playPiano(info.midi + 12, t, stepDur * 2.9, 0.16);
+          if (info.extra) playPiano(info.extra, t, stepDur * 2.6, 0.11);
+        } else {
+          // 尾声渐弱：最后 4 小节温柔回响，最终小节首拍定格在明亮悠长的 D6 终音
+          if (barIdx < 39) {
+            var outFade = 1 - (barIdx - 36) * 0.22;
+            playPiano(info.midi, t, stepDur * 4.6, 0.22 * outFade);
+          } else if (sub8 === 0) {
+            playPiano(86, t, stepDur * 9.5, 0.24);
+            playPiano(74, t + 0.04, stepDur * 9.0, 0.15);
+          }
         }
 
         if (callbacks.onScanStep) {
@@ -372,10 +400,10 @@
               mode: 'symphony',
               slot16: slot16,
               bar4: bar4,
-              bar16: bar16,
-              progress: Math.min(1, (bar16 * 8 + sub8) / 128),
+              bar16: barIdx,
+              progress: Math.min(1, (barIdx * 8 + sub8) / (TOTAL_SYMPH_BARS * 8)),
               movName: movName,
-              bloom: isMov3,
+              bloom: isMov3 || isMov5,
               chord: chordObj,
               hasCrowdNote: info.fromCrowd
             });
@@ -383,11 +411,14 @@
         }
       }
 
-      // 4. 高潮乐章 III 加入深沉心跳交响鼓与微光沙锤
-      if (isMov3) {
-        if (sub8 % 2 === 0) playKick(t, 0.28);
-        if (sub8 % 2 === 1) playShaker(t, 0.055);
-      } else if (isMov2 && (sub8 === 0 || sub8 === 4)) {
+      // 4. 交响鼓与沙锤节奏（乐章 II 轻拍铺垫 -> III 展开 -> IV 骤停留白 -> V 终极澎湃！）
+      if (isMov5) {
+        if (sub8 % 2 === 0) playKick(t, 0.30);
+        if (sub8 % 2 === 1) playShaker(t, 0.065);
+      } else if (isMov3) {
+        if (sub8 % 2 === 0) playKick(t, 0.24);
+        if (sub8 % 2 === 1) playShaker(t, 0.048);
+      } else if (isMov2 && barIdx >= 12 && (sub8 === 0 || sub8 === 4)) {
         playKick(t, 0.14);
       }
     }
@@ -405,18 +436,17 @@
           if (symphSub >= 8) {
             symphSub = 0;
             symphBar++;
-            if (symphBar >= 16) {
-              // 整首共创交响曲圆满演奏完毕！
+            if (symphBar >= TOTAL_SYMPH_BARS) {
+              // 40 小节完整共创交响曲圆满落幕！
               mode = 'finale';
               if (callbacks.onSymphonyComplete) {
-                setTimeout(function () { callbacks.onSymphonyComplete(); }, 650);
+                setTimeout(function () { callbacks.onSymphonyComplete(); }, 1200);
               }
               return;
             }
           }
           nextStepTime += stepDur;
         } else {
-          // finale 温柔循环等待导播决定重开或再演一遍
           renderGatherStep(gatherStep, nextStepTime);
           gatherStep = (gatherStep + 1) % 16;
           nextStepTime += beatDur;
