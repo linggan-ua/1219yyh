@@ -219,12 +219,12 @@ html, body {
 }
 .phone-sync-row b { font-size: 15px; font-variant-numeric: tabular-nums; color: #fff; }
 
-.phone-lanes-hint {
+.phone-bottom-dock {
   position: fixed; left: 0; right: 0;
-  bottom: calc(22px + env(safe-area-inset-bottom));
-  z-index: 10; pointer-events: none;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 12; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 0 16px;
+  padding: 0 14px;
 }
 .lane-labels {
   width: 100%; display: grid; grid-template-columns: repeat(5, 1fr);
@@ -232,6 +232,57 @@ html, body {
   color: rgba(255, 255, 255, .52);
 }
 .phone-tip {
-  font-size: 11.5px; letter-spacing: .12em; color: rgba(255, 255, 255, .64);
+  font-size: 11px; letter-spacing: .08em; color: rgba(255, 255, 255, .62);
   text-shadow: 0 1px 10px rgba(0, 0, 0, .85);
+}
+.chord-dock {
+  width: 100%; max-width: 420px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  pointer-events: auto;
+}
+.chord-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 10px 6px; border-radius: 14px; cursor: pointer;
+  background: rgba(10, 15, 32, .78);
+  border: 1.5px solid color-mix(in srgb, var(--cc) 55%, transparent);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--cc) 18%, transparent);
+  color: #fff; font-family: inherit;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  transition: transform .14s ease, box-shadow .14s ease, background .14s ease;
+}
+.chord-btn b { font-size: 16px; font-weight: 900; color: var(--cc); line-height: 1.15; }
+.chord-btn small { font-size: 10px; letter-spacing: .08em; color: rgba(255, 255, 255, .72); margin-top: 2px; }
+.chord-btn:active, .chord-btn.fired {
+  transform: scale(.94) translateY(-4px);
+  background: color-mix(in srgb, var(--cc) 26%, rgba(10, 15, 32, .9));
+  box-shadow: 0 0 24px color-mix(in srgb, var(--cc) 65%, transparent);
+}
+
+/* 大屏完整乐章诞生落幕纪念浮层 */
+.finale-banner {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.94);
+  z-index: 35; width: min(88vw, 560px); padding: 30px 28px; border-radius: 24px;
+  background: rgba(8, 12, 28, .88);
+  border: 1.5px solid rgba(255, 212, 121, .55);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .68), 0 0 40px rgba(255, 212, 121, .18);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  text-align: center;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .4s ease, transform .4s ease, visibility .4s ease;
+}
+.finale-banner.show {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+.finale-kicker {
+  font-size: 11px; font-weight: 700; letter-spacing: .28em; color: var(--gold); margin-bottom: 8px;
+}
+.finale-banner h2 {
+  margin: 0 0 10px; font-size: 28px; font-weight: 900; letter-spacing: .12em; color: #fff;
+}
+.finale-banner p {
+  margin: 0 0 22px; font-size: 13.5px; line-height: 1.7; color: var(--dim);
+}
+.finale-actions {
+  display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;
 }

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>音浪星树 · 舞台大屏联动端</title>
-<link rel="stylesheet" href="css/tree.css?v=1">
-<script src="js/tree-net.js?v=1"></script>
-<script src="js/tree-audio.js?v=1"></script>
+<title>音浪星树 · 全场共谱交响大屏</title>
+<link rel="stylesheet" href="css/tree.css?v=2">
+<script src="js/tree-net.js?v=2"></script>
+<script src="js/tree-audio.js?v=2"></script>
 </head>
 <body>
 
@@ -16,20 +16,18 @@
   <div class="stage-top">
     <div class="stage-brand">
       <span class="stage-kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2</span>
-      <div class="stage-title">音浪星树 · ASTRAL TREE</div>
+      <div class="stage-title">音浪星树 · 共谱生命乐章</div>
     </div>
 
     <div class="wake-panel">
       <div class="wake-row">
-        <span class="wake-phase" id="wake-phase">I. 沉睡微风</span>
-        <span class="wake-pct" id="wake-pct">0%</span>
+        <span class="wake-phase" id="wake-phase">共创收集期 · 大家往树上丢音符与和弦</span>
+        <span class="wake-pct" id="wake-pct">0 / 16</span>
       </div>
       <div class="wake-bar"><div class="wake-fill" id="wake-fill"></div></div>
-      <div class="wake-milestones">
-        <span>微风</span>
-        <span>钢琴初醒 25%</span>
-        <span>弦乐织梦 55%</span>
-        <span>生命绽放 85%</span>
+      <div class="wake-milestones" id="chord-strip">
+        <span>和弦进行：D → A → Bm → G</span>
+        <span id="note-count-label">已收录 0 颗音符</span>
       </div>
     </div>
 
@@ -41,27 +39,39 @@
         <span>在线 <b id="online-count">0</b></span>
       </div>
       <div class="ctrl-bar">
-        <button type="button" class="ctrl-btn" id="btn-sim">模拟观众齐射</button>
+        <button type="button" class="ctrl-btn on" id="btn-symphony">诞生演奏</button>
+        <button type="button" class="ctrl-btn" id="btn-sim">模拟观众共创</button>
         <button type="button" class="ctrl-btn" id="btn-qr">隐藏码</button>
         <button type="button" class="ctrl-btn" id="btn-mute">音响</button>
-        <button type="button" class="ctrl-btn" id="btn-reset">重置唤醒</button>
+        <button type="button" class="ctrl-btn" id="btn-reset">新一轮</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- 完整交响乐章诞生落幕纪念浮层 -->
+<div class="finale-banner" id="finale-banner">
+  <div class="finale-kicker">SYMPHONY BORN · 今晚专属乐章已诞生</div>
+  <h2 id="finale-title">生命之树 · 众声共谱交响</h2>
+  <p id="finale-desc">由全场 0 位观众共同种下的 0 颗星光音符与和弦编织而成</p>
+  <div class="finale-actions">
+    <button type="button" class="primary-cta" id="btn-replay-symph">再演一遍今晚的曲子</button>
+    <button type="button" class="ctrl-btn" id="btn-new-round" style="padding:12px 22px;font-size:13px;">清空星树 · 新一轮共创</button>
   </div>
 </div>
 
 <!-- 右下角扫码加入卡片（点击可放大/还原） -->
 <div class="qr-card" id="qr-card" title="点击放大/还原二维码">
   <div class="qr-box"><img id="qr-img" alt="扫码加入"></div>
-  <div class="qr-label">微信/相机扫码发射星光</div>
+  <div class="qr-label">扫码丢音符 / 抛和弦上树</div>
   <div class="qr-sub" id="room-label">ROOM: 1219</div>
 </div>
 
 <!-- 舞台开场解锁音频遮罩 -->
 <div class="stage-start-mask" id="stage-mask">
-  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏投影端</div>
-  <h1>音浪星树 · 全场齐射唤醒旋律</h1>
-  <p>全屏投影至舞台大屏并接入现场音响。观众扫描右下角二维码后，每次在手机上发射音符，大屏底部都会升起带专属编号的星光流弹飞向生命之树，共同解锁四层交响编曲直至 100% 生命绽放。</p>
+  <div class="stage-kicker">STAGE DISPLAY · 舞台大屏共创交响端</div>
+  <h1>音浪星树 · 共谱今晚的曲子</h1>
+  <p>观众扫码后，可向生命之树抛射「旋律音符」与「和弦星团」。每颗音符都会挂在树梢并被时光光波实时奏响；当星树集满音符后，将把大家种下的所有音符与和弦正式发展成一首完整的四乐章交响曲！</p>
   <button type="button" class="primary-cta" id="btn-stage-start">开启舞台大屏与主音响</button>
 </div>
 
@@ -73,15 +83,98 @@
   var room = params.get('room') || '1219';
   document.getElementById('room-label').textContent = 'ROOM: ' + room + '（点此放大）';
 
-  // 自动生成指向当前同目录下 phone.html 的扫码二维码
   var phoneUrl = new URL('phone.html?room=' + encodeURIComponent(room), location.href).href;
-  var qrImg = document.getElementById('qr-img');
-  qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=6&data=' + encodeURIComponent(phoneUrl);
+  document.getElementById('qr-img').src =
+    'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=6&data=' + encodeURIComponent(phoneUrl);
 
-  var stageAudio = window.TREE_AUDIO.createStageAudio();
   var canvas = document.getElementById('stage-canvas');
   var ctx = canvas.getContext('2d');
   var W = 1280, H = 720, DPR = 1;
+
+  // ==================== 树与共创状态 ====================
+  var activeSlot16 = 0;     // 当前时光光波扫到的枝位 (0..15)
+  var activeBar4 = 0;       // 当前小节和弦核 (0..3)
+  var currentChordColor = '#3bf0ff';
+  var isBloom = false;      // 乐章 III 高潮盛放状态
+  var symphProgress = 0;    // 完整交响演奏进度 (0..1)
+  var currentMovName = '共创收集期 · 大家往树上丢音符与和弦';
+  var totalContributions = 0;
+  var chordCursor = 0;      // 观众抛和弦时轮流写入 0..3 小节
+  var autoTriggered = false;
+  var simRunning = false;
+  var simInterval = null;
+
+  var seats = Object.create(null);
+  var projectiles = [];
+  var ripples = [];
+  var petals = [];
+  var stars = [];
+  var branches = [];
+
+  // 16 个挂在树冠上的发光音符枝位（从左到右排列成优美弧冠）
+  var slotNodes = [];
+  for (var sIdx = 0; sIdx < 16; sIdx++) {
+    slotNodes.push({ x: 0, y: 0, pulse: 0, note: null });
+  }
+  // 4 个位于树干中下部的和弦星核
+  var chordNodes = [];
+  for (var cIdx = 0; cIdx < 4; cIdx++) {
+    chordNodes.push({ x: 0, y: 0, pulse: 0 });
+  }
+
+  var stageAudio = window.TREE_AUDIO.createStageSymphony({
+    onScanStep: function (info) {
+      activeSlot16 = info.slot16;
+      activeBar4 = info.bar4;
+      if (info.chord) currentChordColor = info.chord.color;
+      slotNodes[activeSlot16].pulse = 1.0;
+      chordNodes[activeBar4].pulse = Math.max(chordNodes[activeBar4].pulse, 0.75);
+
+      if (info.mode === 'symphony') {
+        isBloom = !!info.bloom;
+        symphProgress = info.progress || 0;
+        currentMovName = info.movName || '乐章演奏中';
+        // 高潮期每次扫过星果绽放漫天星光花瓣
+        var nd = slotNodes[activeSlot16];
+        ripples.push({ x: nd.x, y: nd.y, r: 8, maxR: isBloom ? 74 : 46, color: nd.note ? nd.note.color : currentChordColor, a: 0.9 });
+        if (isBloom || info.hasCrowdNote) {
+          spawnPetals(nd.x, nd.y, nd.note ? nd.note.color : '#ffd479', isBloom ? 7 : 3);
+        }
+      } else {
+        isBloom = false;
+        if (info.hasCrowdNote) {
+          var gn = slotNodes[activeSlot16];
+          ripples.push({ x: gn.x, y: gn.y, r: 6, maxR: 44, color: gn.note ? gn.note.color : '#3bf0ff', a: 0.85 });
+          spawnPetals(gn.x, gn.y, gn.note ? gn.note.color : '#3bf0ff', 2);
+        }
+      }
+      updateHud();
+    },
+    onSymphonyComplete: function () {
+      isBloom = true;
+      var onlineN = Math.max(1, Object.keys(seats).length);
+      var chCodes = stageAudio.getChordSlots().map(function (id) {
+        return stageAudio.CHORD_LIBRARY[id].code;
+      }).join(' → ');
+      document.getElementById('finale-desc').textContent =
+        '由 ' + onlineN + ' 位参与者共同种下的 ' + totalContributions + ' 颗音符与和弦（' + chCodes + '）实时编织诞生';
+      document.getElementById('finale-banner').classList.add('show');
+    }
+  });
+
+  function spawnPetals(x, y, color, count) {
+    for (var k = 0; k < count; k++) {
+      if (petals.length > 260) break;
+      petals.push({
+        x: x, y: y,
+        vx: (Math.random() - 0.5) * 90,
+        vy: -30 - Math.random() * 72,
+        r: 2.2 + Math.random() * 3.4,
+        color: Math.random() < 0.28 ? '#ffd479' : color,
+        life: 0, maxLife: 1.5 + Math.random() * 1.4
+      });
+    }
+  }
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -94,28 +187,12 @@
     buildStars();
   }
 
-  // ==================== 状态数据 ====================
-  var wake = 0.04;         // 0.0 ~ 1.0 全场旋律唤醒度
-  var displayWake = 0.04;
-  var bloomTimer = 0;      // 达到 100% 后的盛放光环计时
-  var totalShots = 0;
-  var simRunning = false;
-  var simInterval = null;
-
-  var seats = Object.create(null); // uid -> { tag, color, slotX, lastSeen, pulse }
-  var projectiles = [];            // 飞向星树的彩色流星光弹
-  var ripples = [];                // 命中涟漪
-  var petals = [];                 // 飘升的星光花瓣
-  var stars = [];
-  var branches = [];
-  var crownTargets = [];           // 树冠命中点集合
-
   function buildStars() {
     stars = [];
     for (var i = 0; i < 120; i++) {
       stars.push({
         x: Math.random() * W,
-        y: Math.random() * H * 0.82,
+        y: Math.random() * H * 0.84,
         r: 0.6 + Math.random() * 1.7,
         a: 0.2 + Math.random() * 0.65,
         sp: 0.6 + Math.random() * 1.8,
@@ -124,55 +201,61 @@
     }
   }
 
-  /** 递归生成优雅的晶体「生命之树」骨架 */
   function buildTreeGeometry() {
     branches = [];
-    crownTargets = [];
     var baseX = W * 0.5;
     var baseY = H * 0.86;
-    var trunkLen = Math.min(W, H) * 0.21;
+    var trunkLen = Math.min(W, H) * 0.20;
 
     function grow(x, y, len, angle, depth, maxDepth, seed) {
       var x2 = x + Math.cos(angle) * len;
       var y2 = y + Math.sin(angle) * len;
-      branches.push({
-        x1: x, y1: y, x2: x2, y2: y2,
-        depth: depth, maxDepth: maxDepth,
-        glow: 0, hue: (seed * 37) % 360
-      });
-      if (depth >= maxDepth - 2) {
-        crownTargets.push({ x: x2, y: y2, energy: 0, color: '#3bf0ff', size: 3 + (maxDepth - depth) * 1.8 });
-      }
+      branches.push({ x1: x, y1: y, x2: x2, y2: y2, depth: depth, maxDepth: maxDepth, glow: 0 });
       if (depth >= maxDepth) return;
-
-      var spread = 0.34 + (depth * 0.045);
-      var shrink = 0.72;
-      grow(x2, y2, len * shrink, angle - spread + Math.sin(seed) * 0.06, depth + 1, maxDepth, seed * 2 + 1);
-      grow(x2, y2, len * shrink, angle + spread + Math.cos(seed) * 0.06, depth + 1, maxDepth, seed * 2 + 2);
+      var spread = 0.35 + (depth * 0.042);
+      grow(x2, y2, len * 0.73, angle - spread + Math.sin(seed) * 0.05, depth + 1, maxDepth, seed * 2 + 1);
+      grow(x2, y2, len * 0.73, angle + spread + Math.cos(seed) * 0.05, depth + 1, maxDepth, seed * 2 + 2);
       if (depth === 1 || depth === 3) {
-        grow(x2, y2, len * 0.76, angle + Math.sin(seed * 3) * 0.14, depth + 1, maxDepth, seed * 3 + 5);
+        grow(x2, y2, len * 0.75, angle + Math.sin(seed * 3) * 0.12, depth + 1, maxDepth, seed * 3 + 5);
       }
     }
-
     grow(baseX, baseY, trunkLen, -Math.PI / 2, 0, 5, 1);
+
+    // 布局 16 个树冠音符枝位（优雅的拱形双层星冠，从左到右对应第 1..16 拍）
+    var crownW = Math.min(W * 0.70, 860);
+    var crownCenterY = H * 0.43;
+    var crownArchH = Math.min(H * 0.19, 150);
+    for (var i = 0; i < 16; i++) {
+      var u = i / 15; // 0..1
+      var arch = Math.sin(u * Math.PI);
+      var wave = (i % 2 === 0 ? -1 : 1) * 26;
+      slotNodes[i].x = W * 0.5 + (u - 0.5) * crownW;
+      slotNodes[i].y = crownCenterY - arch * crownArchH + wave + (1 - arch) * 34;
+    }
+
+    // 布局 4 个根部和弦星核（树干左右对称弧线）
+    var chordW = Math.min(W * 0.38, 420);
+    for (var c = 0; c < 4; c++) {
+      var cu = c / 3;
+      chordNodes[c].x = W * 0.5 + (cu - 0.5) * chordW;
+      chordNodes[c].y = H * 0.72 + Math.abs(cu - 0.5) * 28;
+    }
   }
 
   resize();
   window.addEventListener('resize', resize);
 
-  // ==================== 观众管理与光弹发射 ====================
-  function touchSeat(uid, tag, color, laneHint) {
+  // ==================== 观众管理与音符/和弦挂树 ====================
+  function touchSeat(uid, tag, color) {
     var now = Date.now();
     if (!seats[uid]) {
-      // 均匀分布在大屏底部星光席位弧线上
       var hash = 0;
       for (var i = 0; i < uid.length; i++) hash = (hash * 31 + uid.charCodeAt(i)) % 1000;
-      var normX = 0.12 + (hash / 1000) * 0.76;
       seats[uid] = {
         uid: uid,
         tag: tag || ('#' + String((hash % 99) + 1).padStart(2, '0')),
         color: color || '#3bf0ff',
-        normX: normX,
+        normX: 0.12 + (hash / 1000) * 0.76,
         lastSeen: now,
         pulse: 1
       };
@@ -185,80 +268,175 @@
     return seats[uid];
   }
 
-  function spawnProjectile(uid, tag, color, lane) {
-    var seat = touchSeat(uid, tag, color, lane);
-    var sx = seat.normX * W;
-    var sy = H * 0.91 - Math.sin(seat.normX * Math.PI) * 26;
-    var target = crownTargets[Math.floor(Math.random() * crownTargets.length)] || { x: W * 0.5, y: H * 0.42 };
+  function pickEmptyOrNextSlot() {
+    // 优先填满还未挂音符的枝位，让整棵树迅速长满 16 拍旋律；全满后智能替换并叠层
+    var empty = [];
+    for (var i = 0; i < 16; i++) {
+      if (!slotNodes[i].note) empty.push(i);
+    }
+    if (empty.length > 0) return empty[Math.floor(Math.random() * empty.length)];
+    return Math.floor(Math.random() * 16);
+  }
 
-    // 优雅弧线控制点
-    var cx = (sx + target.x) * 0.5 + (Math.random() - 0.5) * 140;
-    var cy = Math.min(sy, target.y) - 60 - Math.random() * 80;
+  function getFilledSlotCount() {
+    var n = 0;
+    for (var i = 0; i < 16; i++) if (slotNodes[i].note) n++;
+    return n;
+  }
+
+  function launchNoteProjectile(uid, tag, color, lane) {
+    var seat = touchSeat(uid, tag, color);
+    var sx = seat.normX * W;
+    var sy = H * 0.91 - Math.sin(seat.normX * Math.PI) * 24;
+    var targetSlot = pickEmptyOrNextSlot();
+    var target = slotNodes[targetSlot];
+    var cx = (sx + target.x) * 0.5 + (Math.random() - 0.5) * 120;
+    var cy = Math.min(sy, target.y) - 70 - Math.random() * 60;
 
     projectiles.push({
+      kind: 'note',
       sx: sx, sy: sy, cx: cx, cy: cy,
-      tx: target.x, ty: target.y, targetRef: target,
-      t: 0, speed: 1.15 + Math.random() * 0.35,
-      color: seat.color, tag: seat.tag, lane: lane || 0,
+      tx: target.x, ty: target.y,
+      slotIdx: targetSlot,
+      lane: lane || 0,
+      color: seat.color,
+      tag: seat.tag,
+      label: stageAudio.PENTA_NAMES[(lane || 0) % 5],
+      t: 0, speed: 1.25 + Math.random() * 0.25,
       trail: []
     });
-    totalShots++;
   }
 
-  function onProjectileHit(p) {
-    // 提升全场唤醒度（单人也能流畅推高，多人齐射时动态阻尼防止 2 秒就满）
-    var onlineN = Math.max(1, Object.keys(seats).length);
-    var gain = Math.max(0.0055, 0.026 / Math.sqrt(onlineN));
-    wake = Math.min(1.0, wake + gain);
+  function launchChordProjectile(uid, tag, color, chordId) {
+    var seat = touchSeat(uid, tag, color);
+    var cId = ((chordId || 0) % 4 + 4) % 4;
+    var chordObj = stageAudio.CHORD_LIBRARY[cId];
+    var barIdx = chordCursor % 4;
+    chordCursor++;
+    var target = chordNodes[barIdx];
+    var sx = seat.normX * W;
+    var sy = H * 0.91 - Math.sin(seat.normX * Math.PI) * 24;
+    var cx = (sx + target.x) * 0.5;
+    var cy = Math.min(sy, target.y) - 90;
 
-    if (p.targetRef) {
-      p.targetRef.energy = 1.0;
-      p.targetRef.color = p.color;
+    projectiles.push({
+      kind: 'chord',
+      sx: sx, sy: sy, cx: cx, cy: cy,
+      tx: target.x, ty: target.y,
+      barIdx: barIdx,
+      chordId: cId,
+      color: chordObj.color,
+      tag: seat.tag,
+      label: chordObj.code + ' 和弦',
+      t: 0, speed: 1.15,
+      trail: []
+    });
+  }
+
+  function onProjectileLand(p) {
+    totalContributions++;
+    if (p.kind === 'chord') {
+      var ch = stageAudio.plantChord(p.barIdx, p.chordId);
+      chordNodes[p.barIdx].pulse = 1.0;
+      ripples.push({ x: p.tx, y: p.ty, r: 10, maxR: 85, color: ch.color, a: 0.95 });
+      spawnPetals(p.tx, p.ty, ch.color, 6);
+    } else {
+      var res = stageAudio.plantNote(p.slotIdx, p.lane, p.tag, p.color);
+      slotNodes[p.slotIdx].note = { name: res.name, tag: p.tag, color: p.color };
+      slotNodes[p.slotIdx].pulse = 1.0;
+      ripples.push({ x: p.tx, y: p.ty, r: 8, maxR: 60, color: p.color, a: 0.92 });
+      spawnPetals(p.tx, p.ty, p.color, 4);
     }
 
-    // 点亮邻近树枝脉络
     for (var i = 0; i < branches.length; i++) {
       var b = branches[i];
-      var dist = Math.hypot(b.x2 - p.tx, b.y2 - p.ty);
-      if (dist < 130) b.glow = Math.min(1, b.glow + (1 - dist / 130) * 0.75);
+      var d = Math.hypot(b.x2 - p.tx, b.y2 - p.ty);
+      if (d < 150) b.glow = Math.min(1, b.glow + (1 - d / 150) * 0.8);
     }
 
-    ripples.push({ x: p.tx, y: p.ty, r: 6, maxR: 54 + wake * 42, color: p.color, a: 0.95 });
-
-    // 绽放飞舞星光花瓣
-    var count = wake >= 0.85 ? 6 : 3;
-    for (var k = 0; k < count; k++) {
-      if (petals.length > 260) break;
-      petals.push({
-        x: p.tx, y: p.ty,
-        vx: (Math.random() - 0.5) * 85,
-        vy: -28 - Math.random() * 68,
-        r: 2.2 + Math.random() * 3.4,
-        color: Math.random() < 0.25 ? '#ffd479' : p.color,
-        life: 0, maxLife: 1.4 + Math.random() * 1.4
-      });
+    // 集满 16 个枝位后自动正式诞生并演奏完整四乐章交响曲！
+    if (stageAudio.getMode() === 'gathering' && !autoTriggered && getFilledSlotCount() >= 16) {
+      autoTriggered = true;
+      setTimeout(function () {
+        if (stageAudio.getMode() === 'gathering') triggerSymphonyNow();
+      }, 900);
     }
-
-    stageAudio.playImpactChime(p.lane);
+    updateHud();
   }
 
-  // ==================== 实时联动通信 ====================
+  function triggerSymphonyNow() {
+    document.getElementById('finale-banner').classList.remove('show');
+    if (simRunning) toggleSim(false);
+    stageAudio.startSymphony();
+    updateHud();
+  }
+
+  function resetAll() {
+    document.getElementById('finale-banner').classList.remove('show');
+    if (simRunning) toggleSim(false);
+    autoTriggered = false;
+    totalContributions = 0;
+    isBloom = false;
+    symphProgress = 0;
+    currentMovName = '共创收集期 · 大家往树上丢音符与和弦';
+    for (var i = 0; i < 16; i++) { slotNodes[i].note = null; slotNodes[i].pulse = 0; }
+    stageAudio.resetTree();
+    updateHud();
+  }
+
+  // ==================== HUD 与实时通信 ====================
+  var phaseEl = document.getElementById('wake-phase');
+  var pctEl = document.getElementById('wake-pct');
+  var fillEl = document.getElementById('wake-fill');
+  var chordStrip = document.getElementById('chord-strip');
+
+  function updateHud() {
+    var mode = stageAudio.getMode();
+    var filled = getFilledSlotCount();
+    var chText = stageAudio.getChordSlots().map(function (id) {
+      return stageAudio.CHORD_LIBRARY[id].code;
+    }).join(' → ');
+
+    if (mode === 'symphony') {
+      var p = Math.round(symphProgress * 100);
+      phaseEl.textContent = currentMovName;
+      phaseEl.classList.toggle('bloom', isBloom);
+      pctEl.textContent = p + '%';
+      fillEl.style.width = p + '%';
+    } else if (mode === 'finale') {
+      phaseEl.textContent = '今晚专属乐章已诞生 · 可重演或新一轮共创';
+      phaseEl.classList.add('bloom');
+      pctEl.textContent = '100%';
+      fillEl.style.width = '100%';
+    } else {
+      phaseEl.textContent = '共创收集期 · 大家往树上丢音符与和弦';
+      phaseEl.classList.remove('bloom');
+      pctEl.textContent = filled + ' / 16 枝位';
+      fillEl.style.width = Math.round((filled / 16) * 100) + '%';
+    }
+
+    chordStrip.innerHTML = '<span>当前和弦进行：' + chText + '</span><span>已收录 ' + totalContributions + ' 颗星光音符</span>';
+  }
+
   var netDot = document.getElementById('net-dot');
   var netText = document.getElementById('net-text');
-
   var net = window.TREE_NET.createClient({
     room: room,
     role: 'stage',
     onStatus: function (st) {
       netDot.classList.toggle('online', st === 'online');
-      netText.textContent = st === 'online' ? '大屏在线' : (st === 'connecting' ? '连接通道…' : '重连中…');
+      netText.textContent = st === 'online' ? '大屏在线' : '连接中…';
     },
     onMessage: function (topic, data) {
       if (!data) return;
       if (topic === 'join') {
-        touchSeat(data.uid || 'anon', data.tag, data.color, 0);
+        touchSeat(data.uid || 'anon', data.tag, data.color);
       } else if (topic === 'shoot') {
-        spawnProjectile(data.uid || 'anon', data.tag, data.color, data.lane || 0);
+        if (data.kind === 'chord') {
+          launchChordProjectile(data.uid || 'anon', data.tag, data.color, data.chordId || 0);
+        } else {
+          launchNoteProjectile(data.uid || 'anon', data.tag, data.color, data.lane || 0);
+        }
       }
     }
   });
@@ -266,16 +444,7 @@
   net.subscribe('shoot');
   net.connect();
 
-  // 每 450ms 向全场观众手机广播当前大屏唤醒度与乐章阶段（手机端同步极光状态）
-  function getPhaseInfo(w) {
-    if (w >= 0.85) return { idx: 4, name: 'IV. 生命绽放 · SYMPHONY BLOOM', bloom: true };
-    if (w >= 0.55) return { idx: 3, name: 'III. 弦乐织梦', bloom: false };
-    if (w >= 0.25) return { idx: 2, name: 'II. 钢琴初醒', bloom: false };
-    return { idx: 1, name: 'I. 沉睡微风', bloom: false };
-  }
-
   setInterval(function () {
-    // 清理 90 秒无心跳的离线席位
     var now = Date.now();
     var ks = Object.keys(seats);
     for (var i = 0; i < ks.length; i++) {
@@ -284,54 +453,72 @@
     var onlineCount = Object.keys(seats).length;
     document.getElementById('online-count').textContent = String(onlineCount);
 
-    var ph = getPhaseInfo(displayWake);
+    var mode = stageAudio.getMode();
+    var pct = mode === 'symphony' ? Math.round(symphProgress * 100) : (mode === 'finale' ? 100 : Math.round((getFilledSlotCount() / 16) * 100));
     net.publish('state', {
-      wake: Math.round(displayWake * 100),
-      phase: ph.name,
-      bloom: ph.bloom,
-      online: onlineCount
+      mode: mode,
+      wake: pct,
+      phase: phaseEl.textContent,
+      bloom: isBloom || mode === 'finale',
+      online: onlineCount,
+      chords: stageAudio.getChordSlots().map(function (id) { return stageAudio.CHORD_LIBRARY[id].code; }).join(' · ')
     });
   }, 450);
 
-  // ==================== 导播控制按钮 ====================
+  // ==================== 按钮与彩排模拟器 ====================
   document.getElementById('btn-stage-start').addEventListener('click', function () {
     stageAudio.start();
     document.getElementById('stage-mask').classList.add('hidden');
   });
 
-  // 大屏也支持鼠标直接点击发射测试光弹
+  document.getElementById('btn-symphony').addEventListener('click', function () {
+    stageAudio.start();
+    triggerSymphonyNow();
+  });
+
+  document.getElementById('btn-replay-symph').addEventListener('click', function () {
+    triggerSymphonyNow();
+  });
+
+  document.getElementById('btn-new-round').addEventListener('click', resetAll);
+  document.getElementById('btn-reset').addEventListener('click', resetAll);
+
+  // 大屏也支持鼠标直接点击往树上种音符测试
   canvas.addEventListener('pointerdown', function (ev) {
     stageAudio.start();
     var palette = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5'];
-    var c = palette[Math.floor(Math.random() * palette.length)];
-    spawnProjectile('stage_click_' + Math.floor(ev.clientX / 40), 'HOST', c, Math.floor((ev.clientX / W) * 5));
+    var lane = Math.max(0, Math.min(4, Math.floor((ev.clientX / W) * 5)));
+    launchNoteProjectile('host_' + lane, 'HOST', palette[lane], lane);
   });
 
   var btnSim = document.getElementById('btn-sim');
-  btnSim.addEventListener('click', function () {
-    stageAudio.start();
-    simRunning = !simRunning;
+  function toggleSim(force) {
+    simRunning = (typeof force === 'boolean') ? force : !simRunning;
     btnSim.classList.toggle('on', simRunning);
-    btnSim.textContent = simRunning ? '停止模拟' : '模拟观众齐射';
+    btnSim.textContent = simRunning ? '停止模拟' : '模拟观众共创';
     if (simRunning) {
+      stageAudio.start();
       var palette = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
       simInterval = setInterval(function () {
-        var idx = Math.floor(Math.random() * 28) + 1;
+        var idx = Math.floor(Math.random() * 24) + 1;
         var uid = 'sim_' + idx;
         var tag = '#' + String(idx).padStart(2, '0');
         var col = palette[idx % palette.length];
-        spawnProjectile(uid, tag, col, Math.floor(Math.random() * 5));
-      }, 150);
+        if (Math.random() < 0.22) {
+          launchChordProjectile(uid, tag, col, Math.floor(Math.random() * 4));
+        } else {
+          launchNoteProjectile(uid, tag, col, Math.floor(Math.random() * 5));
+        }
+      }, 360);
     } else if (simInterval) {
       clearInterval(simInterval);
       simInterval = null;
     }
-  });
+  }
+  btnSim.addEventListener('click', function () { toggleSim(); });
 
   var qrCard = document.getElementById('qr-card');
-  qrCard.addEventListener('click', function () {
-    qrCard.classList.toggle('large');
-  });
+  qrCard.addEventListener('click', function () { qrCard.classList.toggle('large'); });
   var btnQr = document.getElementById('btn-qr');
   btnQr.addEventListener('click', function () {
     var hidden = qrCard.classList.toggle('hidden');
@@ -346,96 +533,55 @@
     btnMute.textContent = next ? '已静音' : '音响';
   });
 
-  document.getElementById('btn-reset').addEventListener('click', function () {
-    wake = 0.04;
-    displayWake = 0.04;
-    bloomTimer = 0;
-    for (var i = 0; i < crownTargets.length; i++) crownTargets[i].energy = 0;
-  });
-
   // ==================== 60fps 主渲染循环 ====================
-  var phaseEl = document.getElementById('wake-phase');
-  var pctEl = document.getElementById('wake-pct');
-  var fillEl = document.getElementById('wake-fill');
   var lastTs = performance.now();
-
   function frame(ts) {
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
     var tSec = ts * 0.001;
+    var fillRatio = getFilledSlotCount() / 16;
 
-    // 唤醒度极其缓慢地自然呼吸衰减（鼓励观众持续发射；满 100% 绽放后停留更久）
-    var decay = wake >= 0.92 ? 0.004 : 0.007;
-    wake = Math.max(0.04, wake - decay * dt);
-    displayWake += (wake - displayWake) * Math.min(1, dt * 4.5);
-    stageAudio.setEnergy(displayWake);
-
-    if (displayWake >= 0.85) bloomTimer += dt;
-    else bloomTimer = Math.max(0, bloomTimer - dt * 2);
-
-    var pct = Math.round(displayWake * 100);
-    var ph = getPhaseInfo(displayWake);
-    pctEl.textContent = pct + '%';
-    fillEl.style.width = pct + '%';
-    phaseEl.textContent = ph.name;
-    phaseEl.classList.toggle('bloom', ph.bloom);
-
-    // 1. 深空与极光星云背景
+    // 1. 深空星幕与随和弦呼吸的极光
     ctx.fillStyle = '#040610';
     ctx.fillRect(0, 0, W, H);
 
-    var bgGlow = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.48, Math.max(W, H) * 0.65);
-    if (ph.bloom) {
-      bgGlow.addColorStop(0, 'rgba(255, 212, 121, 0.22)');
-      bgGlow.addColorStop(0.35, 'rgba(59, 240, 255, 0.16)');
-      bgGlow.addColorStop(0.7, 'rgba(130, 56, 200, 0.09)');
-    } else {
-      bgGlow.addColorStop(0, 'rgba(59, 240, 255, ' + (0.06 + displayWake * 0.16).toFixed(3) + ')');
-      bgGlow.addColorStop(0.45, 'rgba(42, 34, 110, ' + (0.08 + displayWake * 0.12).toFixed(3) + ')');
-    }
+    var bgGlow = ctx.createRadialGradient(W * 0.5, H * 0.44, 30, W * 0.5, H * 0.48, Math.max(W, H) * 0.65);
+    bgGlow.addColorStop(0, isBloom ? 'rgba(255, 212, 121, 0.22)' : 'rgba(59, 240, 255, ' + (0.07 + fillRatio * 0.14).toFixed(3) + ')');
+    bgGlow.addColorStop(0.45, 'rgba(52, 34, 124, 0.14)');
     bgGlow.addColorStop(1, 'rgba(4, 6, 16, 0)');
     ctx.fillStyle = bgGlow;
     ctx.fillRect(0, 0, W, H);
 
-    // 2. 闪烁星空
     for (var si = 0; si < stars.length; si++) {
       var st = stars[si];
-      var alpha = st.a * (0.55 + 0.45 * Math.sin(tSec * st.sp + st.ph));
-      ctx.fillStyle = 'rgba(220, 240, 255, ' + alpha.toFixed(3) + ')';
+      var a = st.a * (0.55 + 0.45 * Math.sin(tSec * st.sp + st.ph));
+      ctx.fillStyle = 'rgba(220, 240, 255, ' + a.toFixed(3) + ')';
       ctx.beginPath();
       ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 3. 树冠背后神圣星环（随唤醒度展开旋转）
-    var ringR = Math.min(W, H) * (0.20 + displayWake * 0.11);
-    ctx.save();
-    ctx.translate(W * 0.5, H * 0.44);
-    ctx.rotate(tSec * (0.08 + displayWake * 0.22));
-    ctx.strokeStyle = ph.bloom
-      ? 'rgba(255, 212, 121, 0.36)'
-      : ('rgba(59, 240, 255, ' + (0.08 + displayWake * 0.24).toFixed(3) + ')');
-    ctx.lineWidth = 1.5 + displayWake * 1.5;
-    ctx.setLineDash([12, 16]);
-    ctx.beginPath();
-    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
+    // 2. 时光扫描光柱（指向当前正在被演奏的树冠枝位）
+    var curNode = slotNodes[activeSlot16];
+    if (curNode) {
+      var beamGrad = ctx.createLinearGradient(curNode.x, H * 0.15, curNode.x, H * 0.85);
+      beamGrad.addColorStop(0, 'rgba(255, 212, 121, 0)');
+      beamGrad.addColorStop(0.45, isBloom ? 'rgba(255, 212, 121, 0.22)' : 'rgba(59, 240, 255, 0.14)');
+      beamGrad.addColorStop(1, 'rgba(255, 212, 121, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(curNode.x - 24, H * 0.14, 48, H * 0.72);
+    }
 
-    // 4. 晶体「生命之树」分形枝干
+    // 3. 生命之树分形晶枝
     ctx.lineCap = 'round';
-    var visibleDepth = 2 + displayWake * 3.5;
     for (var bi = 0; bi < branches.length; bi++) {
       var br = branches[bi];
       br.glow = Math.max(0, br.glow - dt * 1.1);
-      var showK = Math.max(0.18, Math.min(1, visibleDepth - br.depth));
       var lw = Math.max(1.2, (br.maxDepth - br.depth + 1) * 2.1);
-
-      ctx.strokeStyle = ph.bloom
-        ? ('rgba(255, 224, 152, ' + (0.35 + showK * 0.55).toFixed(2) + ')')
-        : ('rgba(' + Math.round(70 + br.glow * 185) + ', ' + Math.round(180 + displayWake * 65) + ', 255, ' + (0.24 + showK * 0.52 + br.glow * 0.35).toFixed(2) + ')');
+      ctx.strokeStyle = isBloom
+        ? ('rgba(255, 224, 152, ' + (0.42 + br.glow * 0.5).toFixed(2) + ')')
+        : ('rgba(' + Math.round(72 + br.glow * 180) + ', ' + Math.round(188 + fillRatio * 60) + ', 255, ' + (0.28 + fillRatio * 0.34 + br.glow * 0.38).toFixed(2) + ')');
       ctx.lineWidth = lw;
       ctx.beginPath();
       ctx.moveTo(br.x1, br.y1);
@@ -443,29 +589,90 @@
       ctx.stroke();
     }
 
-    // 5. 树冠发光星叶/花蕾（随唤醒度与光弹命中绽放）
-    for (var ci = 0; ci < crownTargets.length; ci++) {
-      var ct = crownTargets[ci];
-      ct.energy = Math.max(0, ct.energy - dt * 0.35);
-      var leafVis = Math.max(ct.energy, Math.max(0, (displayWake - 0.18) * 1.15));
-      if (leafVis <= 0.05) continue;
-      var rad = ct.size * (0.6 + leafVis * 1.15) * (0.9 + 0.1 * Math.sin(tSec * 3.2 + ci));
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = ct.energy > 0.15 ? ct.color : (ph.bloom ? '#ffd479' : '#3bf0ff');
-      ctx.globalAlpha = Math.min(0.85, leafVis * 0.65);
-      ctx.beginPath();
-      ctx.arc(ct.x, ct.y, rad * 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.globalAlpha = Math.min(0.95, leafVis * 0.85);
-      ctx.beginPath();
-      ctx.arc(ct.x, ct.y, rad * 0.7, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+    // 4. 树冠 16 个旋律连线（将所有已种上的星果串成发光星轨乐谱！）
+    ctx.save();
+    ctx.strokeStyle = isBloom ? 'rgba(255, 212, 121, 0.34)' : 'rgba(59, 240, 255, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (var li = 0; li < 16; li++) {
+      if (li === 0) ctx.moveTo(slotNodes[li].x, slotNodes[li].y);
+      else ctx.lineTo(slotNodes[li].x, slotNodes[li].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. 绘制 16 颗树冠旋律音符果（带音名 + 观众编号！）
+    for (var ni = 0; ni < 16; ni++) {
+      var nd = slotNodes[ni];
+      nd.pulse = Math.max(0, nd.pulse - dt * 2.4);
+      var isScanning = (ni === activeSlot16);
+
+      if (nd.note) {
+        var r = 9 + nd.pulse * 8 + (isScanning ? 3 : 0);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = nd.note.color;
+        ctx.globalAlpha = 0.42 + nd.pulse * 0.5;
+        ctx.beginPath();
+        ctx.arc(nd.x, nd.y, r * 2.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = nd.note.color;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(nd.x, nd.y, r * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 标注音名与种树观众编号
+        ctx.font = '800 11px -apple-system, sans-serif';
+        ctx.fillStyle = isScanning ? '#ffd479' : 'rgba(255,255,255,0.9)';
+        ctx.textAlign = 'center';
+        ctx.fillText(nd.note.name, nd.x, nd.y - r - 6);
+        ctx.font = '600 10px -apple-system, sans-serif';
+        ctx.fillStyle = 'rgba(220,235,255,0.65)';
+        ctx.fillText(nd.note.tag, nd.x, nd.y + r + 13);
+      } else {
+        // 空枝位星环（提示观众还可以往这里丢音符！）
+        ctx.strokeStyle = isScanning ? 'rgba(59, 240, 255, 0.85)' : 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = isScanning ? 2 : 1.2;
+        ctx.beginPath();
+        ctx.arc(nd.x, nd.y, 7 + nd.pulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
-    // 6. 底部「全场观众星光席位弧线」
+    // 6. 绘制 4 颗根部「和弦星核」
+    var chSlots = stageAudio.getChordSlots();
+    for (var ci = 0; ci < 4; ci++) {
+      var cn = chordNodes[ci];
+      cn.pulse = Math.max(0, cn.pulse - dt * 1.8);
+      var chObj = stageAudio.CHORD_LIBRARY[chSlots[ci]];
+      var isActBar = (ci === activeBar4);
+      var cr = 18 + cn.pulse * 6 + (isActBar ? 3 : 0);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 12, 26, 0.82)';
+      ctx.strokeStyle = chObj.color;
+      ctx.lineWidth = isActBar ? 3 : 1.5;
+      ctx.shadowColor = chObj.color;
+      ctx.shadowBlur = isActBar ? 24 : 10;
+      ctx.beginPath();
+      ctx.arc(cn.x, cn.y, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.font = '800 13px -apple-system, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(chObj.code, cn.x, cn.y);
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    // 7. 底部观众星光席位弧线
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -478,7 +685,7 @@
       var s = seats[seatKeys[sk]];
       s.pulse = Math.max(0, s.pulse - dt * 2.4);
       var sx = s.normX * W;
-      var sy = H * 0.91 - Math.sin(s.normX * Math.PI) * 26;
+      var sy = H * 0.91 - Math.sin(s.normX * Math.PI) * 24;
       ctx.save();
       ctx.fillStyle = s.color;
       ctx.shadowColor = s.color;
@@ -489,12 +696,12 @@
       ctx.restore();
     }
 
-    // 7. 飞向星树的彩色流星光弹（附带观众星标编号）
+    // 8. 飞向树梢/树根的流星光弹（带音名/和弦标签）
     for (var pi = projectiles.length - 1; pi >= 0; pi--) {
       var p = projectiles[pi];
       p.t += dt * p.speed;
       if (p.t >= 1) {
-        onProjectileHit(p);
+        onProjectileLand(p);
         projectiles.splice(pi, 1);
         continue;
       }
@@ -509,8 +716,8 @@
       for (var tr = 1; tr < p.trail.length; tr++) {
         var frac = tr / p.trail.length;
         ctx.strokeStyle = p.color;
-        ctx.globalAlpha = frac * 0.8;
-        ctx.lineWidth = frac * 7;
+        ctx.globalAlpha = frac * 0.82;
+        ctx.lineWidth = frac * (p.kind === 'chord' ? 11 : 7);
         ctx.beginPath();
         ctx.moveTo(p.trail[tr - 1].x, p.trail[tr - 1].y);
         ctx.lineTo(p.trail[tr].x, p.trail[tr].y);
@@ -519,20 +726,19 @@
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#ffffff';
       ctx.shadowColor = p.color;
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = 20;
       ctx.beginPath();
-      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.arc(px, py, p.kind === 'chord' ? 8 : 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // 显示观众专属星标编号（让观众抬头一眼在大屏上看到自己的光弹！）
       ctx.font = '700 11px -apple-system, sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
       ctx.textAlign = 'center';
-      ctx.fillText(p.tag, px, py - 12);
+      ctx.fillText(p.tag + ' · ' + p.label, px, py - 13);
     }
 
-    // 8. 命中音浪涟漪与飘升花瓣
+    // 9. 音浪涟漪与花瓣星雨
     for (var ri = ripples.length - 1; ri >= 0; ri--) {
       var rp = ripples[ri];
       rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 6.5);
@@ -553,9 +759,8 @@
       if (pt.life >= pt.maxLife) { petals.splice(fi, 1); continue; }
       pt.x += pt.vx * dt + Math.sin(tSec * 2.5 + fi) * 18 * dt;
       pt.y += pt.vy * dt;
-      var pa = 1 - pt.life / pt.maxLife;
       ctx.fillStyle = pt.color;
-      ctx.globalAlpha = pa * 0.85;
+      ctx.globalAlpha = (1 - pt.life / pt.maxLife) * 0.85;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
       ctx.fill();
@@ -563,6 +768,7 @@
     }
   }
 
+  updateHud();
   requestAnimationFrame(frame);
 })();
 </script>

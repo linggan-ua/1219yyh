@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>音浪星树 · 观众发射台</title>
-<link rel="stylesheet" href="css/tree.css?v=1">
-<script src="js/tree-net.js?v=1"></script>
-<script src="js/tree-audio.js?v=1"></script>
+<title>音浪星树 · 共谱音符与和弦</title>
+<link rel="stylesheet" href="css/tree.css?v=2">
+<script src="js/tree-net.js?v=2"></script>
+<script src="js/tree-audio.js?v=2"></script>
 </head>
 <body>
 
@@ -31,18 +31,25 @@
 
     <div class="phone-sync-card">
       <div class="phone-sync-row">
-        <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.1em;">I. 沉睡微风</span>
-        <span>大屏唤醒 <b id="sync-pct">0%</b></span>
+        <span id="sync-phase" style="color:var(--cyan);font-weight:700;letter-spacing:.08em;">共创收集期 · 往树上丢音符</span>
+        <span>进度 <b id="sync-pct">0%</b></span>
       </div>
       <div class="wake-bar"><div class="wake-fill" id="sync-fill"></div></div>
     </div>
   </div>
 
-  <div class="phone-lanes-hint">
+  <!-- 底部：音轨音名 + 4 枚和弦星石一键抛和弦上树 -->
+  <div class="phone-bottom-dock">
     <div class="lane-labels">
       <span>D5</span><span>E5</span><span>F#5</span><span>A5</span><span>B5</span>
     </div>
-    <div class="phone-tip">在任意星轨向上划动或轻点 · 向大屏发射星光音符</div>
+    <div class="phone-tip">在上方任意星轨轻点或上划丢音符 · 点击下方星石抛和弦</div>
+    <div class="chord-dock" id="chord-dock">
+      <button type="button" class="chord-btn" data-chord="0" style="--cc:#3bf0ff"><b>D</b><small>晴空</small></button>
+      <button type="button" class="chord-btn" data-chord="1" style="--cc:#ffd479"><b>A</b><small>星光</small></button>
+      <button type="button" class="chord-btn" data-chord="2" style="--cc:#a78bfa"><b>Bm</b><small>微光</small></button>
+      <button type="button" class="chord-btn" data-chord="3" style="--cc:#ff4fa3"><b>G</b><small>暖风</small></button>
+    </div>
   </div>
 </div>
 
@@ -53,7 +60,6 @@
   var params = new URLSearchParams(location.search);
   var room = params.get('room') || '1219';
 
-  // 为每位观众生成持久化专属颜色与星标编号（大屏上会同步显示你的编号！）
   var PALETTE = ['#3bf0ff', '#ff4fa3', '#ffd479', '#a78bfa', '#34f5c5', '#ff8b5e'];
   var uid = localStorage.getItem('yyh_tree_uid') || ('u' + Math.random().toString(36).slice(2, 9));
   localStorage.setItem('yyh_tree_uid', uid);
@@ -69,9 +75,7 @@
 
   var phoneAudio = window.TREE_AUDIO.createPhoneAudio();
   var bloomMode = false;
-  var myShots = 0;
 
-  // ==================== 实时连接大屏 ====================
   var netDot = document.getElementById('net-dot');
   var netText = document.getElementById('net-text');
   var syncPhase = document.getElementById('sync-phase');
@@ -104,7 +108,6 @@
   net.subscribe('state');
   net.connect();
 
-  // 每 25 秒保活席位心跳
   setInterval(function () {
     net.publish('join', { uid: uid, tag: myTag, color: myColor });
   }, 25000);
@@ -118,7 +121,7 @@
     btnMute.textContent = next ? '静音' : '声音';
   });
 
-  // ==================== 5 轨星弦声波发射台渲染 ====================
+  // ==================== 5 轨星弦 + 和弦星石发射动效 ====================
   var canvas = document.getElementById('phone-canvas');
   var ctx = canvas.getContext('2d');
   var W = 375, H = 667, DPR = 1;
@@ -139,51 +142,85 @@
 
   var lastShotAt = 0;
 
-  function fireOrb(clientX, clientY) {
+  function fireNoteOrb(clientX, clientY) {
     var now = performance.now();
-    if (now - lastShotAt < 95) return; // 防连点刷屏限流，保证悦耳节奏感
+    if (now - lastShotAt < 105) return;
     lastShotAt = now;
 
     var lane = Math.max(0, Math.min(4, Math.floor((clientX / W) * 5)));
     laneGlow[lane] = 1.0;
-    myShots++;
 
-    // 1. 手机端立刻奏响纯净 D 大调五声音阶水晶竖琴（零杂音）
-    phoneAudio.playShootNote(lane, bloomMode);
+    phoneAudio.playNoteThrow(lane, bloomMode);
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
 
-    // 2. 震动反馈
-    if (navigator.vibrate) {
-      try { navigator.vibrate(12); } catch (e) {}
-    }
-
-    // 3. 实时发送给舞台大屏（大屏底部立刻升起带我编号的流星光弹！）
     net.publish('shoot', {
+      kind: 'note',
       uid: uid,
       tag: myTag,
       color: myColor,
       lane: lane
     });
 
-    // 4. 手机屏幕本地光弹冲出顶部动画
     var laneX = (lane + 0.5) * (W / 5);
     orbs.push({
       x: laneX,
-      y: Math.max(H * 0.35, clientY),
-      vy: -980 - Math.random() * 220,
+      y: Math.max(H * 0.30, clientY),
+      vy: -980 - Math.random() * 200,
+      r: 8,
       color: bloomMode ? '#ffd479' : myColor,
       trail: []
     });
     rings.push({ x: laneX, y: clientY, r: 8, a: 0.9, color: myColor });
   }
 
-  // 支持多指轻点或向上划动连发
+  function fireChordCluster(chordId, originX, originY) {
+    var ch = phoneAudio.CHORD_LIBRARY[chordId % 4];
+    phoneAudio.playChordThrow(chordId);
+    if (navigator.vibrate) { try { navigator.vibrate([12, 24, 16]); } catch (e) {} }
+
+    net.publish('shoot', {
+      kind: 'chord',
+      uid: uid,
+      tag: myTag,
+      color: ch.color,
+      chordId: chordId
+    });
+
+    // 发射 3 颗并行的和弦星团冲出顶部飞上生命之树！
+    for (var k = -1; k <= 1; k++) {
+      orbs.push({
+        x: originX + k * 18,
+        y: originY - 24,
+        vy: -1040 - Math.abs(k) * 80,
+        r: k === 0 ? 10 : 6.5,
+        color: ch.color,
+        trail: []
+      });
+    }
+    rings.push({ x: originX, y: originY, r: 14, a: 1.0, color: ch.color });
+  }
+
+  // 底部 4 枚和弦星石点击事件
+  var chordBtns = document.querySelectorAll('[data-chord]');
+  chordBtns.forEach(function (btn) {
+    btn.addEventListener('pointerdown', function (ev) {
+      ev.stopPropagation();
+      phoneAudio.init();
+      var cid = parseInt(btn.getAttribute('data-chord'), 10) || 0;
+      var rect = btn.getBoundingClientRect();
+      fireChordCluster(cid, rect.left + rect.width * 0.5, rect.top);
+      btn.classList.add('fired');
+      setTimeout(function () { btn.classList.remove('fired'); }, 220);
+    });
+  });
+
+  // 上方 5 条星轨支持轻点或上划丢音符
   var touches = {};
   window.addEventListener('pointerdown', function (ev) {
-    if (ev.target && ev.target.closest && ev.target.closest('.phone-actions')) return;
+    if (ev.target && ev.target.closest && (ev.target.closest('.phone-actions') || ev.target.closest('.chord-dock'))) return;
     phoneAudio.init();
-    touches[ev.pointerId] = { x: ev.clientX, y: ev.clientY, fired: false };
-    fireOrb(ev.clientX, ev.clientY);
-    touches[ev.pointerId].fired = true;
+    touches[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+    fireNoteOrb(ev.clientX, ev.clientY);
   }, { passive: true });
 
   window.addEventListener('pointermove', function (ev) {
@@ -191,13 +228,12 @@
     if (!t) return;
     var dy = t.y - ev.clientY;
     var dx = Math.abs(ev.clientX - t.x);
-    // 向上滑过 52px 或跨到相邻星轨时再次触发连发，像拨动五根琴弦！
     var oldLane = Math.floor((t.x / W) * 5);
     var newLane = Math.floor((ev.clientX / W) * 5);
     if (dy > 52 || (newLane !== oldLane && dx > 28)) {
       t.x = ev.clientX;
       t.y = ev.clientY;
-      fireOrb(ev.clientX, ev.clientY);
+      fireNoteOrb(ev.clientX, ev.clientY);
     }
   }, { passive: true });
 
@@ -213,14 +249,13 @@
 
     ctx.clearRect(0, 0, W, H);
 
-    // 绘制 5 条纵向星弦发射轨
     var colW = W / 5;
     for (var i = 0; i < 5; i++) {
       laneGlow[i] = Math.max(0, laneGlow[i] - dt * 2.6);
       var cx = (i + 0.5) * colW;
       var g = laneGlow[i];
 
-      var grad = ctx.createLinearGradient(cx, H * 0.22, cx, H * 0.90);
+      var grad = ctx.createLinearGradient(cx, H * 0.20, cx, H * 0.78);
       grad.addColorStop(0, 'rgba(255,255,255,0)');
       grad.addColorStop(0.5, g > 0.05 ? myColor : 'rgba(255,255,255,0.16)');
       grad.addColorStop(1, 'rgba(255,255,255,0)');
@@ -230,19 +265,17 @@
       ctx.lineWidth = 1.5 + g * 3.5;
       ctx.beginPath();
       ctx.moveTo(cx, H * 0.20);
-      ctx.lineTo(cx, H * 0.88);
+      ctx.lineTo(cx, H * 0.76);
       ctx.stroke();
 
-      // 轨道底部能量节点
       ctx.fillStyle = g > 0.05 ? '#ffffff' : myColor;
       ctx.globalAlpha = 0.35 + g * 0.65;
       ctx.beginPath();
-      ctx.arc(cx, H * 0.82, 5 + g * 6, 0, Math.PI * 2);
+      ctx.arc(cx, H * 0.72, 5 + g * 6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
 
-    // 冲向顶部屏幕外（飞入大屏）的星光球
     for (var oi = orbs.length - 1; oi >= 0; oi--) {
       var o = orbs[oi];
       o.y += o.vy * dt;
@@ -256,7 +289,7 @@
         var frac = k / o.trail.length;
         ctx.strokeStyle = o.color;
         ctx.globalAlpha = frac * 0.85;
-        ctx.lineWidth = frac * 10;
+        ctx.lineWidth = frac * (o.r * 1.2);
         ctx.beginPath();
         ctx.moveTo(o.trail[k - 1].x, o.trail[k - 1].y);
         ctx.lineTo(o.trail[k].x, o.trail[k].y);
@@ -266,15 +299,14 @@
       ctx.shadowColor = o.color;
       ctx.shadowBlur = 22;
       ctx.beginPath();
-      ctx.arc(o.x, o.y, 8, 0, Math.PI * 2);
+      ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 触点涟漪
     for (var ri = rings.length - 1; ri >= 0; ri--) {
       var r = rings[ri];
-      r.r += 160 * dt;
+      r.r += 165 * dt;
       r.a -= dt * 2.2;
       if (r.a <= 0) { rings.splice(ri, 1); continue; }
       ctx.strokeStyle = r.color;
