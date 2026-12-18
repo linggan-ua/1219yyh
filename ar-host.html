@@ -17,83 +17,79 @@
 * { box-sizing: border-box; }
 html, body {
   margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-  background: radial-gradient(circle at 50% 44%, rgba(24, 42, 92, .45), #040610 70%);
+  background: radial-gradient(circle at 50% 46%, rgba(20, 34, 72, .42), #040610 72%);
   color: var(--fg);
   font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  padding: 28px 32px;
+  padding: 24px 32px;
 }
 .top-bar {
   width: 100%; max-width: 1200px;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-}
-.kicker { font-size: 12px; letter-spacing: .28em; color: var(--dim); }
-.title {
-  font-size: 24px; font-weight: 900; letter-spacing: .16em; margin-top: 2px;
-  background: linear-gradient(90deg, #fff, var(--cyan), var(--gold));
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  display: flex; align-items: center; justify-content: flex-end;
 }
 .status-pill {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 16px; border-radius: 999px;
-  background: rgba(10, 15, 32, .72); border: 1px solid var(--line);
-  font-size: 13px; font-weight: 700;
+  padding: 6px 14px; border-radius: 999px;
+  background: rgba(10, 15, 32, .55); border: 1px solid var(--line);
+  font-size: 12px; font-weight: 600; color: var(--dim);
 }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: #ff9f43; box-shadow: 0 0 10px #ff9f43; }
-.dot.online { background: #2ee59d; box-shadow: 0 0 10px #2ee59d; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9f43; box-shadow: 0 0 8px #ff9f43; }
+.dot.online { background: #2ee59d; box-shadow: 0 0 8px #2ee59d; }
 
-/* 中央左右并排双码区：左「① 扫码开启 3D AR 二维码」 -> 右「② AR Pattern 识别码」 */
+/* 中央极简双码区：左「① 扫码进入」 -> 右「② 对准识别码（黑框大、白边极窄）」 */
 .center-stage {
-  display: flex; flex-direction: column; align-items: center; gap: 22px;
-  text-align: center; width: 100%; max-width: 1120px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; width: 100%; max-width: 1180px;
 }
 .codes-row {
   display: flex; align-items: center; justify-content: center;
-  gap: clamp(22px, 4vw, 60px); flex-wrap: wrap;
+  gap: clamp(28px, 5vw, 76px); flex-wrap: wrap;
 }
 .code-col {
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
 }
 .code-step {
-  font-size: 14px; font-weight: 800; letter-spacing: .16em; color: var(--cyan);
+  font-size: 16px; font-weight: 800; letter-spacing: .16em; color: var(--cyan);
 }
 .code-col.right .code-step { color: var(--gold); }
 .qr-frame {
-  background: #fff; padding: 18px; border-radius: 20px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .65), 0 0 48px rgba(59, 240, 255, .28);
+  background: #fff; padding: 12px; border-radius: 16px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .65), 0 0 40px rgba(59, 240, 255, .24);
   cursor: pointer; transition: transform .25s ease;
 }
 .qr-frame.large { transform: scale(1.22); }
 .qr-frame img {
-  display: block; width: min(44vh, 360px); height: min(44vh, 360px); object-fit: contain;
+  display: block; width: min(40vh, 330px); height: min(40vh, 330px); object-fit: contain;
 }
 .marker-frame {
-  background: #fff; padding: 18px; border-radius: 20px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, .65), 0 0 56px rgba(255, 212, 121, .28);
+  background: #fff; padding: 0; border-radius: 10px; overflow: hidden;
+  width: min(56vh, 480px); height: min(56vh, 480px);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .7), 0 0 48px rgba(255, 212, 121, .22);
 }
 .marker-frame img {
-  display: block; width: min(44vh, 360px); height: min(44vh, 360px); object-fit: contain;
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  /* 精准裁薄原图自带的 10% 白边，保留 AR.js 必需的极窄静区，让黑框更大更清晰！ */
+  transform: scale(1.13);
 }
 .codes-arrow {
-  font-size: 32px; font-weight: 300; color: rgba(255, 255, 255, .36);
+  font-size: 36px; font-weight: 300; color: rgba(255, 255, 255, .32);
   user-select: none;
-}
-.center-stage p {
-  margin: 0; max-width: 720px; font-size: 15px; color: var(--dim); letter-spacing: .08em;
 }
 
 .conductor-bar {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  opacity: .52; transition: opacity .25s ease;
 }
+.conductor-bar:hover { opacity: 1; }
 .cta-play {
-  padding: 13px 28px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .85);
+  padding: 10px 22px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .65);
   background: linear-gradient(120deg, var(--cyan), var(--gold));
-  color: #050814; font: 900 14.5px/1 inherit; letter-spacing: .12em; cursor: pointer;
+  color: #050814; font: 800 13px/1 inherit; letter-spacing: .10em; cursor: pointer;
 }
 .ghost {
-  padding: 12px 20px; border-radius: 999px; cursor: pointer;
+  padding: 10px 16px; border-radius: 999px; cursor: pointer;
   background: rgba(10, 15, 32, .72); border: 1px solid var(--line);
-  color: var(--fg); font: 700 13px/1 inherit; letter-spacing: .06em;
+  color: var(--fg); font: 600 12px/1 inherit; letter-spacing: .06em;
 }
 .ghost.on { background: var(--cyan); color: #050814; border-color: var(--cyan); }
 </style>
@@ -101,40 +97,35 @@ html, body {
 <body>
 
 <div class="top-bar">
-  <div>
-    <div class="kicker">生命之歌 · AI 交互音乐会 — 第二章 2.2</div>
-    <div class="title">3D AR 生命之树 · 舞台识别码</div>
-  </div>
   <div class="status-pill">
     <span class="dot" id="net-dot"></span>
-    <span id="net-text">连接通道…</span>
+    <span id="net-text">连接中…</span>
   </div>
 </div>
 
 <div class="center-stage">
   <div class="codes-row">
     <div class="code-col left">
-      <div class="code-step">① 微信/相机扫码进入 3D AR</div>
-      <div class="qr-frame" id="qr-corner" title="点击放大/还原二维码">
+      <div class="code-step">① 扫码进入</div>
+      <div class="qr-frame" id="qr-corner" title="点击放大/还原">
         <img id="qr-img" alt="扫码进入 3D AR">
       </div>
     </div>
     <div class="codes-arrow" aria-hidden="true">→</div>
     <div class="code-col right">
-      <div class="code-step">② 开启镜头对准此 AR 识别码</div>
+      <div class="code-step">② 对准识别码</div>
       <div class="marker-frame">
         <img src="assets/patterns/pattern-concert-note.png" alt="AR Pattern 识别码">
       </div>
     </div>
   </div>
-  <p>先扫左侧二维码进入 · 再举起手机对准右侧 AR 识别码 · 全场齐心平衡雨水与阳光，让蓝色生命之树长成金色，由舞台主音响奏响生命之歌！</p>
 </div>
 
 <div class="conductor-bar">
-  <button type="button" class="cta-play" id="btn-unlock-audio">开启舞台大喇叭音响</button>
-  <button type="button" class="ghost" id="btn-play-all">手动触发金色合奏 (Space)</button>
-  <button type="button" class="ghost" id="btn-sim">模拟全场播撒</button>
-  <button type="button" class="ghost" id="btn-reset">重置 · 新一轮</button>
+  <button type="button" class="cta-play" id="btn-unlock-audio">开启音响</button>
+  <button type="button" class="ghost" id="btn-play-all">金色合奏 (Space)</button>
+  <button type="button" class="ghost" id="btn-sim">模拟</button>
+  <button type="button" class="ghost" id="btn-reset">重置</button>
 </div>
 
 <script>
