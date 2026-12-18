@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>生命之树 · 舞台 AR 识别码与全场控台</title>
-<script src="js/tree-net.js?v=14"></script>
+<title>生命之树 · 舞台 AR 识别码与主音响控台</title>
+<script src="js/tree-net.js?v=18"></script>
+<script src="js/tree-audio.js?v=18"></script>
 <style>
 :root {
   --cyan: #3bf0ff;
@@ -104,11 +105,12 @@ html, body {
   <div class="marker-frame">
     <img src="assets/patterns/pattern-concert-note.png" alt="AR Pattern 识别码">
   </div>
-  <p>先扫右下角二维码进入 · 调大手机音量并举起对准中央 AR 识别码 · 全场齐心平衡雨水与阳光，让蓝色生命之树长成金色同步合奏！</p>
+  <p>先扫右下角二维码进入 · 举起手机对准中央 AR 识别码 · 全场齐心平衡雨水与阳光，让蓝色生命之树长成金色，由舞台主音响奏响生命之歌！</p>
 </div>
 
 <div class="conductor-bar">
-  <button type="button" class="cta-play" id="btn-play-all">手动触发金色合奏 (Space)</button>
+  <button type="button" class="cta-play" id="btn-unlock-audio">开启舞台大喇叭音响</button>
+  <button type="button" class="ghost" id="btn-play-all">手动触发金色合奏 (Space)</button>
   <button type="button" class="ghost" id="btn-sim">模拟全场播撒</button>
   <button type="button" class="ghost" id="btn-reset">重置 · 新一轮</button>
 </div>
@@ -133,22 +135,80 @@ html, body {
 
   var netDot = document.getElementById('net-dot');
   var netText = document.getElementById('net-text');
+  var chordCursor = 0;
+  var lastSoundAt = 0;
+  var symphRunning = false;
+
+  // 舞台大屏接管全场大喇叭主音响（毛毡三角钢琴 + 丝绒竖琴柔和音色，零杂音！）
+  var stageAudio = window.TREE_AUDIO.createStageSymphony({
+    phoneEnsemble: false,
+    onScanStep: function (info) {
+      if (info.mode === 'symphony') {
+        net.publish('symph_prog', {
+          progress: info.progress || 0,
+          movName: info.movName || '金色生命之歌演奏中',
+          slot16: info.slot16 || 0
+        });
+      }
+    },
+    onSymphonyComplete: function () {
+      symphRunning = false;
+      net.publish('symph_prog', { progress: 1, done: true });
+    }
+  });
+
+  var btnUnlock = document.getElementById('btn-unlock-audio');
+  function unlockHostAudio() {
+    stageAudio.start();
+    btnUnlock.textContent = '舞台大喇叭音响已就绪 ✓';
+    btnUnlock.style.opacity = '0.82';
+  }
+  btnUnlock.addEventListener('click', unlockHostAudio);
+
   var net = window.TREE_NET.createClient({
     room: room,
     role: 'host',
     onStatus: function (st) {
       netDot.classList.toggle('online', st === 'online');
-      netText.textContent = st === 'online' ? '全场联动通道已就绪' : '连接中…';
+      netText.textContent = st === 'online' ? '舞台大喇叭 & 联动通道已就绪' : '连接中…';
+    },
+    onMessage: function (topic, data) {
+      if (!data) return;
+      if (topic === 'weather') {
+        if (symphRunning) return;
+        var now = performance.now();
+        var allow = (now - lastSoundAt >= 45);
+        if (allow) lastSoundAt = now;
+        if (data.type === 'rain') {
+          stageAudio.plantNote(data.slotIdx || 0, data.lane || 0, data.tag || '观众', '#3bf0ff', !allow);
+        } else {
+          stageAudio.plantChord(chordCursor++ % 4, data.chordId || 0, data.tag || '观众', !allow);
+        }
+      } else if (topic === 'cmd') {
+        if (data.action === 'symphony' && !symphRunning) {
+          symphRunning = true;
+          unlockHostAudio();
+          setTimeout(function () { stageAudio.startSymphony(data.seed || 1219); }, 1500);
+        } else if (data.action === 'reset') {
+          symphRunning = false;
+          stageAudio.resetTree();
+        }
+      }
     }
   });
+  net.subscribe('weather');
+  net.subscribe('cmd');
   net.connect();
 
   function triggerAllPhonesPlay() {
+    unlockHostAudio();
     var seed = Math.floor(Date.now() % 1000000);
+    symphRunning = true;
     net.publish('cmd', { action: 'symphony', seed: seed });
+    setTimeout(function () { stageAudio.startSymphony(seed); }, 1500);
     var btn = document.getElementById('btn-play-all');
-    btn.textContent = '已触发全场金色同步合奏！';
-    setTimeout(function () { btn.textContent = '手动触发金色合奏 (Space)'; }, 2600);
+    btn.textContent = '正在通过舞台大喇叭奏响金色生命之歌…';
+    setTimeout(function () { btn.textContent = '手动触发金色合奏 (Space)'; }, 3000);
   }
 
   document.getElementById('btn-play-all').addEventListener('click', triggerAllPhonesPlay);
@@ -160,6 +220,8 @@ html, body {
   });
 
   document.getElementById('btn-reset').addEventListener('click', function () {
+    symphRunning = false;
+    stageAudio.resetTree();
     net.publish('cmd', { action: 'reset' });
   });
 

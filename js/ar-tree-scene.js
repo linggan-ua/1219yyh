@@ -207,31 +207,46 @@
     return geo;
   }
 
-  /** 沿自然弯曲的 3D 贝塞尔曲线构建渐细有机树干/树枝管体 */
+  /** 沿自然弯曲的 3D 曲线构建渐细有机树干/树枝（局部原点严格位于起点 p0，缩放生长时永不脱离父枝！） */
   function makeOrganicBranchGeo(p0, p1, rBottom, rTop, bendAmp, seed) {
-    var dir = new THREE.Vector3().subVectors(p1, p0);
-    var len = dir.length();
-    var mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+    var localEnd = new THREE.Vector3().subVectors(p1, p0);
+    var len = localEnd.length();
+    var mid = localEnd.clone().multiplyScalar(0.5);
     mid.x += Math.sin(seed * 2.3) * len * bendAmp;
     mid.z += Math.cos(seed * 1.9) * len * bendAmp;
 
-    var curve = new THREE.CatmullRomCurve3([p0, mid, p1]);
-    var radialSegs = 8;
-    var tubularSegs = 6;
+    var curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), mid, localEnd]);
+    var radialSegs = 10;
+    var tubularSegs = 8;
     var geo = new THREE.TubeGeometry(curve, tubularSegs, 1.0, radialSegs, false);
 
-    // 沿曲线长度 t 优雅渐细半径，消除接头棱角！
+    // 沿曲线长度 t 优雅渐细半径，底部微微外扩形成自然雕塑树墩感！
     var pos = geo.attributes.position;
     var v = new THREE.Vector3();
     for (var i = 0; i <= tubularSegs; i++) {
       var t = i / tubularSegs;
       var center = curve.getPointAt(t);
-      var rad = rBottom + (rTop - rBottom) * t;
+      var flare = t < 0.2 ? (1 + Math.pow(1 - t / 0.2, 2) * 0.28) : 1.0;
+      var rad = (rBottom + (rTop - rBottom) * t) * flare;
       for (var j = 0; j <= radialSegs; j++) {
         var idx = i * (radialSegs + 1) + j;
         v.fromBufferAttribute(pos, idx).sub(center).multiplyScalar(rad).add(center);
         pos.setXYZ(idx, v.x, v.y, v.z);
       }
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /** 创建风格化蓬松 3D 树冠叶团几何体（柔和有机起伏球冠，打造《奥日》/《光遇》圣树饱满剪影！） */
+  function makeFoliageClusterGeo() {
+    var geo = new THREE.IcosahedronGeometry(1.0, 2);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      var n = 1.0 + 0.14 * Math.sin(x * 4.2 + y * 3.1) * Math.cos(z * 3.8);
+      // 微微压扁成优雅伞冠云朵造型
+      pos.setXYZ(i, x * n * 1.18, y * n * 0.72, z * n * 1.18);
     }
     geo.computeVertexNormals();
     return geo;
@@ -436,44 +451,79 @@
       this.branchItems = [];
       var tips = [];
 
-      // 1. 7 条有机弯曲盘绕树根（自然扎入星池）
+      // 1. 7 条有机弯曲盘绕树根（严格以 p0 为局部原点，永不脱节！）
       for (var r = 0; r < 7; r++) {
         var rAng = (r / 7) * Math.PI * 2 + 0.18;
         var p0 = new THREE.Vector3(Math.cos(rAng) * 0.03, 0.14, Math.sin(rAng) * 0.03);
-        var p1 = new THREE.Vector3(Math.cos(rAng) * 0.48, 0.01, Math.sin(rAng) * 0.48);
-        var rGeo = makeOrganicBranchGeo(p0, p1, 0.052, 0.010, 0.18, r + 3.1);
+        var p1 = new THREE.Vector3(Math.cos(rAng) * 0.46, 0.01, Math.sin(rAng) * 0.46);
+        var rGeo = makeOrganicBranchGeo(p0, p1, 0.056, 0.012, 0.18, r + 3.1);
         var rMesh = new THREE.Mesh(rGeo, this.trunkMat);
+        rMesh.position.copy(p0);
         this.treeGroup.add(rMesh);
-        this.branchItems.push({ mesh: rMesh, depth: 0.15, isTube: true });
+        this.branchItems.push({ mesh: rMesh, depth: 0.15 });
       }
 
-      // 2. 递归构建 4 级有机 S 型弯曲 3D 分形枝干（立体饱满、毫无生硬棱角！）
+      // 2. 递归构建 4 级有机弯曲 3D 分形枝干（每根枝干以自身起点 p0 为原点，无缝生长绝不断裂！）
       var self = this;
       function growCurveBranch(p0, dir, len, rStart, depth, maxDepth, seed) {
         var p1 = p0.clone().addScaledVector(dir, len);
-        var rEnd = rStart * (depth === 0 ? 0.64 : 0.58);
-        var geo = makeOrganicBranchGeo(p0, p1, rStart, rEnd, depth === 0 ? 0.07 : 0.14, seed);
+        var rEnd = rStart * (depth === 0 ? 0.62 : 0.56);
+        var geo = makeOrganicBranchGeo(p0, p1, rStart, rEnd, depth === 0 ? 0.06 : 0.13, seed);
         var mesh = new THREE.Mesh(geo, self.trunkMat);
+        mesh.position.copy(p0);
         self.treeGroup.add(mesh);
-        self.branchItems.push({ mesh: mesh, depth: depth, isTube: true, anchor: p0.clone() });
+        self.branchItems.push({ mesh: mesh, depth: depth });
 
         if (depth >= maxDepth - 1) tips.push(p1.clone());
         if (depth >= maxDepth) return;
 
-        var childCount = depth === 0 ? 4 : (depth === 1 ? 3 : 2);
+        var childCount = depth === 0 ? 5 : (depth === 1 ? 3 : 2);
         for (var c = 0; c < childCount; c++) {
           var az = (c / childCount) * Math.PI * 2 + seed * 1.45 + depth * 0.85;
-          var spread = 0.40 + depth * 0.10;
+          var spread = 0.44 + depth * 0.09;
           var nDir = dir.clone();
           nDir.x += Math.cos(az) * spread;
           nDir.z += Math.sin(az) * spread;
-          nDir.y = Math.max(0.24, nDir.y * 0.84);
+          nDir.y = Math.max(0.28, nDir.y * 0.85);
           nDir.normalize();
-          growCurveBranch(p1, nDir, len * 0.70, rEnd * 0.96, depth + 1, maxDepth, seed * 2.13 + c + 1.3);
+          growCurveBranch(p1, nDir, len * 0.68, rEnd * 0.96, depth + 1, maxDepth, seed * 2.13 + c + 1.3);
         }
       }
 
-      growCurveBranch(new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(0, 1, 0), 0.54, 0.086, 0, 3, 2.3);
+      growCurveBranch(new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(0, 1, 0), 0.56, 0.098, 0, 3, 2.3);
+
+      // 2.2 32 团蓬松伞状 3D 风格化树冠叶团（彻底告别稀疏散架，形成饱满梦幻的艺术圣树剪影！）
+      var clusterGeo = makeFoliageClusterGeo();
+      this.canopyClusterMat = new THREE.MeshStandardMaterial({
+        color: COL_BLUE_HEALTH_LEAF.clone(),
+        emissive: COL_EMISSIVE_BLUE.clone(),
+        emissiveIntensity: 0.46,
+        roughness: 0.48,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.88
+      });
+      this.canopyClusters = [];
+      for (var cl = 0; cl < 32; cl++) {
+        var ctp = tips[cl % tips.length] || new THREE.Vector3(0, 1.25, 0);
+        var cAng = (cl / 32) * Math.PI * 2;
+        var cm = new THREE.Mesh(clusterGeo, this.canopyClusterMat);
+        var cx = cl < 4 ? (Math.cos(cAng) * 0.16) : (ctp.x + Math.cos(cAng) * 0.14);
+        var cy = cl < 4 ? (1.36 + (cl % 2) * 0.10) : (ctp.y + 0.06 + (cl % 3) * 0.05);
+        var cz = cl < 4 ? (Math.sin(cAng) * 0.16) : (ctp.z + Math.sin(cAng) * 0.14);
+        cm.position.set(cx, cy, cz);
+        cm.rotation.set(cl * 0.4, cl * 0.9, cl * 0.3);
+        var baseR = cl < 4 ? 0.34 : (0.18 + (cl % 4) * 0.048);
+        cm.visible = false;
+        this.treeGroup.add(cm);
+        this.canopyClusters.push({
+          mesh: cm,
+          basePos: cm.position.clone(),
+          baseR: baseR,
+          revealAt: 0.22 + (cl / 32) * 0.62,
+          ph: cl * 0.55
+        });
+      }
 
       // 2.5 缠绕主干盘旋而上的 3D 发光能量光藤 (Helix Vine)
       var vinePts = [];
@@ -806,23 +856,18 @@
       this.chordCursor = 0;
       this.lastRemoteSoundAt = 0;
 
-      this.audio = window.TREE_AUDIO.createStageSymphony({
-        phoneEnsemble: true,
-        onScanStep: function (info) {
-          self.activeFruitIdx = info.slot16 % self.fruits.length;
-          self.fruits[self.activeFruitIdx].pulse = 1.0;
-          if (info.mode === 'symphony') {
-            self.symphProgress = info.progress || 0;
-            self.currentMovName = info.movName || '生命之歌合奏中';
-          }
-          self._syncHud();
-        },
-        onSymphonyComplete: function () {
-          var fin = document.getElementById('ar-finale');
-          if (fin) fin.classList.add('show');
-          self._syncHud();
-        }
-      });
+      // 观众手机端彻底静音！所有声音统一由舞台大屏 (ar-host.html) 接现场大喇叭播出！
+      this.audio = {
+        getMode: function () { return self._remoteMode || 'gathering'; },
+        start: function () {},
+        plantNote: function () {},
+        plantChord: function () {},
+        startSymphony: function () { self._remoteMode = 'symphony'; },
+        resetTree: function () { self._remoteMode = 'gathering'; },
+        setMuted: function () {},
+        isMuted: function () { return true; }
+      };
+      this._remoteMode = 'gathering';
 
       var netDot = document.getElementById('net-dot');
       var netText = document.getElementById('net-text');
@@ -841,11 +886,25 @@
           } else if (topic === 'cmd') {
             if (data.action === 'symphony') self._triggerGoldenSymphony(data.seed || 1219);
             else if (data.action === 'reset') self._resetRound();
+          } else if (topic === 'symph_prog') {
+            self.symphProgress = data.progress || 0;
+            if (data.movName) self.currentMovName = data.movName;
+            if (typeof data.slot16 === 'number') {
+              self.activeFruitIdx = data.slot16 % self.fruits.length;
+              self.fruits[self.activeFruitIdx].pulse = 1.0;
+            }
+            if (data.done) {
+              self._remoteMode = 'finale';
+              var fin = document.getElementById('ar-finale');
+              if (fin) fin.classList.add('show');
+            }
+            self._syncHud();
           }
         }
       });
       this.net.subscribe('weather');
       this.net.subscribe('cmd');
+      this.net.subscribe('symph_prog');
       this.net.connect();
     },
 
@@ -1163,6 +1222,8 @@
 
       this.leafMat.color.copy(leafCol);
       this.leafMat.emissive.copy(emCol);
+      this.canopyClusterMat.color.copy(leafCol);
+      this.canopyClusterMat.emissive.copy(emCol);
       this.sproutStemMat.color.copy(leafCol);
       this.sproutLeafMat.color.copy(leafCol);
       this.poolMat.color.copy(leafCol);
@@ -1204,7 +1265,22 @@
           bItem.mesh.visible = false;
         } else {
           bItem.mesh.visible = true;
-          bItem.mesh.scale.setScalar(0.15 + prog * 0.85);
+          // 枝干以自身起点 p0 为局部原点精准生长，永不与父枝分离！
+          bItem.mesh.scale.set(0.35 + prog * 0.65, prog, 0.35 + prog * 0.65);
+        }
+      }
+
+      // 3.5 32 团蓬松伞状 3D 风格化叶冠（随成长丰满绽放，失衡发蔫时微垂）
+      for (var cli = 0; cli < this.canopyClusters.length; cli++) {
+        var clItem = this.canopyClusters[cli];
+        var clProg = Math.max(0, Math.min(1, (g - clItem.revealAt) / 0.22));
+        if (clProg <= 0.01) {
+          clItem.mesh.visible = false;
+        } else {
+          clItem.mesh.visible = true;
+          var cr = clItem.baseR * clProg * (1 + this.goldBlend * 0.16) * (0.96 + 0.04 * Math.sin(this.time * 1.8 + clItem.ph));
+          clItem.mesh.scale.setScalar(cr);
+          clItem.mesh.position.y = clItem.basePos.y - wiltDroop * 0.14 + Math.sin(this.time * 1.5 + clItem.ph) * 0.014;
         }
       }
 
