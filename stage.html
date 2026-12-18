@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>音浪星树 · 全场共谱交响大屏</title>
-<link rel="stylesheet" href="css/tree.css?v=4">
-<script src="js/tree-net.js?v=4"></script>
-<script src="js/tree-audio.js?v=4"></script>
+<link rel="stylesheet" href="css/tree.css?v=5">
+<script src="js/tree-net.js?v=5"></script>
+<script src="js/tree-audio.js?v=5"></script>
 </head>
 <body>
 
@@ -456,7 +456,7 @@
   function onProjectileLand(p) {
     totalContributions++;
     if (p.kind === 'chord') {
-      var ch = stageAudio.plantChord(p.barIdx, p.chordId);
+      var ch = stageAudio.plantChord(p.barIdx, p.chordId, p.tag);
       chordNodes[p.barIdx].pulse = 1.0;
       ripples.push({ x: p.tx, y: p.ty, r: 10, maxR: 85, color: ch.color, a: 0.95 });
       spawnPetals(p.tx, p.ty, ch.color, 6);
@@ -527,12 +527,11 @@
 
   function updateHud() {
     var mode = stageAudio.getMode();
-    var chText = stageAudio.getChordSlots().map(function (id) {
-      return stageAudio.CHORD_LIBRARY[id].code;
-    }).join(' → ');
+    var chText = stageAudio.getCrowdChordCodes().join(' → ');
+    var st = stageAudio.getCrowdStats();
 
     if (composingPhase) {
-      phaseEl.textContent = '星光汇聚编曲中 · 今晚专属乐章即将启奏…';
+      phaseEl.textContent = '星光汇聚编曲中 · 正在将全场和弦与音符谱成乐章…';
       phaseEl.classList.add('bloom');
       pctEl.textContent = '合曲中';
       fillEl.style.width = '100%';
@@ -551,14 +550,13 @@
       var onlineN = Object.keys(seats).length;
       phaseEl.textContent = '星光汇聚中 · 欢迎大家往树上输送音符与和弦';
       phaseEl.classList.remove('bloom');
-      pctEl.textContent = totalContributions + ' 颗';
-      // 柔和展示树冠丰盈度（可持续累加不封顶）
+      pctEl.textContent = st.chords + ' 和弦 · ' + st.notes + ' 音符';
       fillEl.style.width = Math.min(100, Math.round((totalContributions / 24) * 100)) + '%';
-      chordStrip.innerHTML = '<span>当前和弦进行：' + chText + '</span><span>已汇聚 ' + onlineN + ' 位观众 · 按 Space 键合曲演奏</span>';
+      chordStrip.innerHTML = '<span>已收录和弦序列：' + chText + '</span><span>已汇聚 ' + onlineN + ' 位观众 · 按 Space 键合曲演奏</span>';
       return;
     }
 
-    chordStrip.innerHTML = '<span>当前和弦进行：' + chText + '</span><span>共汇聚 ' + totalContributions + ' 颗星光音符与和弦</span>';
+    chordStrip.innerHTML = '<span>本场和弦进行：' + chText + '</span><span>共汇聚 ' + st.chords + ' 个和弦 · ' + st.notes + ' 颗音符</span>';
   }
 
   var netDot = document.getElementById('net-dot');
