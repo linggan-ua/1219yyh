@@ -1,16 +1,11 @@
 /**
- * 3D AR 生命之树核心引擎（A-Frame / Three.js 低开销 60fps 优化版）
- * - 精细 3D 程序化生命之树：
- *     星池水光底座 + 3D 发光小草嫩芽 + 盘绕树根 + 4 级有机分形树干 + InstancedMesh 240 片立体微风树叶（单次 Draw Call）+ 垂落时光光丝 + 16 颗悬浮星音晶果
- * - 3D 空间天气与精准打光：
- *     1) 上方 3D 蓬松乌云：按「雨水」时乌云平滑飞往树冠上方随机 3D 新位置，并向 3D 树冠倾泻 3D 雨滴粒子（InstancedMesh）；
- *     2) 上方 3D 炽热太阳：按「阳光」时太阳平滑飞往树冠上方随机 3D 新位置，自带真实 3D PointLight + 体积光束圆锥精准照射到 3D 树干与树叶上！
- * - 水光平衡竞争机制：
- *     - 水太多 (balance < -0.30)：树体发白发蔫、树叶下垂、慢慢萎缩变小；
- *     - 阳光太多 (balance > +0.30)：树体焦灼发黑、慢慢萎缩变小；
- *     - 水光均衡 (-0.30 ~ +0.30)：树体化作璀璨「星海蓝」，持续加速长大；
- *     - 长至 100% 参天大树：由蓝蜕变为「神圣璀璨金色」，底部按钮自动消失，全场所有手机自动同步合奏！
- * - 全场声音实时同步：任何人按雨水或阳光，全场所有手机同步移位乌云/太阳、同步出声！
+ * 3D AR 生命之树核心引擎 v2（精致有机曲线建模 · 凹凸木纹与流光脉络材质 · 420片立体叶脉叶 · 电影三点布光）
+ * - 严格保持移动端 60fps 流畅：420片3D叶片、90颗3D雨滴、60颗3D萤火星尘均采用 InstancedMesh 单次 Draw Call！
+ * - 精细材质与光影：
+ *     1) 程序化木纹凹凸贴图 (bumpMap) + 发光生命树液脉络贴图 (emissiveMap)，配合太阳动态 PointLight 与轮廓背光呈现真实立体光影；
+ *     2) 高清透明叶脉纹理 + 3D 拱形弯曲叶片网格 + 12 层树冠体积光雾 + 24 条渐变垂落时光柳丝；
+ *     3) 太阳 3D 体积光锥采用羽化渐变贴图，呈现柔和真实的电影丁达尔光束精准打在树冠上！
+ * - 完整保留：水光平衡竞争（水多发白发蔫变小 / 阳多晒黑变小 / 蓝色均衡加速成长 / 100% 变璀璨金色自动全场手机同步合奏）与全场声音实时同步！
  */
 (function () {
   'use strict';
@@ -18,217 +13,421 @@
   var THREE = AFRAME.THREE;
   var UP_VEC = new THREE.Vector3(0, 1, 0);
 
-  // 4 种生态颜色状态目标
-  var COL_WHITE_WILT_TRUNK = new THREE.Color(0xcfd8e3);
-  var COL_WHITE_WILT_LEAF  = new THREE.Color(0xeaf2f8);
-  var COL_BLACK_BURN_TRUNK = new THREE.Color(0x1f191a);
-  var COL_BLACK_BURN_LEAF  = new THREE.Color(0x2c2426);
-  var COL_BLUE_HEALTH_TRUNK = new THREE.Color(0x28b8ff);
-  var COL_BLUE_HEALTH_LEAF  = new THREE.Color(0x42e8ff);
-  var COL_GOLD_BLOOM_TRUNK  = new THREE.Color(0xffc95e);
-  var COL_GOLD_BLOOM_LEAF   = new THREE.Color(0xffe694);
+  // 4 种生态光影材质色调
+  var COL_WHITE_WILT_TRUNK  = new THREE.Color(0xcbd5e1);
+  var COL_WHITE_WILT_LEAF   = new THREE.Color(0xeef4fa);
+  var COL_BLACK_BURN_TRUNK  = new THREE.Color(0x1e1817);
+  var COL_BLACK_BURN_LEAF   = new THREE.Color(0x2a2120);
+  var COL_BLUE_HEALTH_TRUNK = new THREE.Color(0x2b8ec4);
+  var COL_BLUE_HEALTH_LEAF  = new THREE.Color(0x4be8ff);
+  var COL_GOLD_BLOOM_TRUNK  = new THREE.Color(0xd99b38);
+  var COL_GOLD_BLOOM_LEAF   = new THREE.Color(0xffe896);
 
-  var COL_EMISSIVE_WILT = new THREE.Color(0x7c8a99);
-  var COL_EMISSIVE_BURN = new THREE.Color(0x120806);
-  var COL_EMISSIVE_BLUE = new THREE.Color(0x0d78cc);
-  var COL_EMISSIVE_GOLD = new THREE.Color(0xd98a1c);
+  var COL_EMISSIVE_WILT = new THREE.Color(0x64748b);
+  var COL_EMISSIVE_BURN = new THREE.Color(0x160704);
+  var COL_EMISSIVE_BLUE = new THREE.Color(0x1688e8);
+  var COL_EMISSIVE_GOLD = new THREE.Color(0xf0a020);
+
+  /** 程序化高清贴图 1：纵向木纹凹凸图 + 发光生命树液脉络图 */
+  function makeBarkTextures() {
+    var cBump = document.createElement('canvas');
+    var cEm = document.createElement('canvas');
+    cBump.width = cEm.width = 256;
+    cBump.height = cEm.height = 256;
+    var ctxB = cBump.getContext('2d');
+    var ctxE = cEm.getContext('2d');
+
+    ctxB.fillStyle = '#808080';
+    ctxB.fillRect(0, 0, 256, 256);
+    ctxE.fillStyle = '#181818';
+    ctxE.fillRect(0, 0, 256, 256);
+
+    // 纵向有机木纹沟壑
+    for (var i = 0; i < 90; i++) {
+      var x = (i / 90) * 256 + (Math.sin(i * 3.1) * 4);
+      var shade = 95 + Math.floor(Math.sin(i * 1.7) * 48);
+      ctxB.strokeStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+      ctxB.lineWidth = 1.5 + (i % 4);
+      ctxB.beginPath();
+      ctxB.moveTo(x, 0);
+      ctxB.bezierCurveTo(x + 8, 85, x - 8, 170, x + 3, 256);
+      ctxB.stroke();
+    }
+
+    // 细密发光树液能量脉络（让树干在暗处和光影下都散发高级生命感）
+    ctxE.strokeStyle = '#ffffff';
+    ctxE.shadowColor = '#ffffff';
+    ctxE.shadowBlur = 8;
+    for (var v = 0; v < 14; v++) {
+      var vx = (v / 14) * 256 + 6;
+      ctxE.lineWidth = v % 3 === 0 ? 2.4 : 1.1;
+      ctxE.globalAlpha = v % 3 === 0 ? 0.85 : 0.45;
+      ctxE.beginPath();
+      ctxE.moveTo(vx, 0);
+      ctxE.bezierCurveTo(vx + 16, 90, vx - 14, 170, vx + 4, 256);
+      ctxE.stroke();
+    }
+
+    var bumpTex = new THREE.CanvasTexture(cBump);
+    bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
+    bumpTex.repeat.set(2, 3);
+
+    var emTex = new THREE.CanvasTexture(cEm);
+    emTex.wrapS = emTex.wrapT = THREE.RepeatWrapping;
+    emTex.repeat.set(2, 3);
+
+    return { bump: bumpTex, emissive: emTex };
+  }
+
+  /** 程序化高清贴图 2：带优雅叶尖与半透明发光叶脉的真实叶片纹理 */
+  function makeLeafTexture() {
+    var c = document.createElement('canvas');
+    c.width = c.height = 128;
+    var ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+
+    // 优雅水滴柳叶轮廓
+    var grad = ctx.createRadialGradient(64, 58, 6, 64, 64, 56);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.55, 'rgba(225,248,255,0.92)');
+    grad.addColorStop(1, 'rgba(180,235,255,0.58)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(64, 8);
+    ctx.bezierCurveTo(106, 36, 108, 86, 64, 120);
+    ctx.bezierCurveTo(20, 86, 22, 36, 64, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // 发光中脉与侧脉
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(64, 16);
+    ctx.lineTo(64, 114);
+    ctx.stroke();
+
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.7;
+    for (var i = 0; i < 4; i++) {
+      var y = 36 + i * 18;
+      ctx.beginPath();
+      ctx.moveTo(64, y + 8);
+      ctx.quadraticCurveTo(80, y, 90 - i * 3, y - 6);
+      ctx.moveTo(64, y + 8);
+      ctx.quadraticCurveTo(48, y, 38 + i * 3, y - 6);
+      ctx.stroke();
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** 程序化高清贴图 3：柔和星云与光晕贴图 */
+  function makeGlowTex() {
+    var c = document.createElement('canvas');
+    c.width = c.height = 128;
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.28, 'rgba(255,255,255,0.62)');
+    g.addColorStop(0.65, 'rgba(255,255,255,0.14)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** 程序化高清贴图 4：羽化丁达尔体积光束渐变贴图（上下自然消散、带细微光线条纹） */
+  function makeSunbeamTex() {
+    var c = document.createElement('canvas');
+    c.width = 128; c.height = 256;
+    var ctx = c.getContext('2d');
+    var vg = ctx.createLinearGradient(0, 0, 0, 256);
+    vg.addColorStop(0, 'rgba(255,250,220,0.0)');
+    vg.addColorStop(0.12, 'rgba(255,240,180,0.92)');
+    vg.addColorStop(0.65, 'rgba(255,220,130,0.38)');
+    vg.addColorStop(1, 'rgba(255,210,110,0.0)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, 128, 256);
+
+    // 细微丁达尔光柱条纹
+    ctx.globalCompositeOperation = 'destination-in';
+    var hg = ctx.createLinearGradient(0, 0, 128, 0);
+    for (var s = 0; s <= 8; s++) {
+      hg.addColorStop(s / 8, s % 2 === 0 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.45)');
+    }
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, 0, 128, 256);
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** 创建微微拱起的 3D 立体弯曲叶片几何体（比平片更有立体受光层次！） */
+  function makeCurvedLeafGeo() {
+    var geo = new THREE.PlaneGeometry(0.14, 0.17, 2, 3);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i);
+      var y = pos.getY(i);
+      // 沿叶脉方向自然向上拱起 + 两侧微卷
+      var z = -Math.pow(y / 0.085, 2) * 0.022 + Math.abs(x) * 0.14;
+      pos.setZ(i, z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /** 沿自然弯曲的 3D 贝塞尔曲线构建渐细有机树干/树枝管体 */
+  function makeOrganicBranchGeo(p0, p1, rBottom, rTop, bendAmp, seed) {
+    var dir = new THREE.Vector3().subVectors(p1, p0);
+    var len = dir.length();
+    var mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+    mid.x += Math.sin(seed * 2.3) * len * bendAmp;
+    mid.z += Math.cos(seed * 1.9) * len * bendAmp;
+
+    var curve = new THREE.CatmullRomCurve3([p0, mid, p1]);
+    var radialSegs = 8;
+    var tubularSegs = 6;
+    var geo = new THREE.TubeGeometry(curve, tubularSegs, 1.0, radialSegs, false);
+
+    // 沿曲线长度 t 优雅渐细半径，消除接头棱角！
+    var pos = geo.attributes.position;
+    var v = new THREE.Vector3();
+    for (var i = 0; i <= tubularSegs; i++) {
+      var t = i / tubularSegs;
+      var center = curve.getPointAt(t);
+      var rad = rBottom + (rTop - rBottom) * t;
+      for (var j = 0; j <= radialSegs; j++) {
+        var idx = i * (radialSegs + 1) + j;
+        v.fromBufferAttribute(pos, idx).sub(center).multiplyScalar(rad).add(center);
+        pos.setXYZ(idx, v.x, v.y, v.z);
+      }
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
 
   AFRAME.registerComponent('ar-life-tree', {
     init: function () {
-      var self = this;
       this.root = this.el.object3D;
       this.time = 0;
 
       // 生态与成长核心状态
-      this.balance = 0.0;        // -1.0 (水太多发白) .. 0.0 (均衡蓝树) .. +1.0 (阳光太多发黑)
+      this.balance = 0.0;
       this.displayBalance = 0.0;
-      this.growth = 0.0;         // 0.0 (嫩芽小草) -> 1.0 (参天大树 -> 变金色自动合奏)
+      this.growth = 0.0;
       this.displayGrowth = 0.0;
-      this.balancedStreak = 0;   // 持续保持蓝色均衡秒数（越久长得越快！）
-      this.goldBlend = 0.0;      // 0 = 蓝树, 1 = 璀璨金树
+      this.balancedStreak = 0;
+      this.goldBlend = 0.0;
       this.goldenTriggered = false;
       this.composingPhase = false;
       this.symphProgress = 0;
       this.currentMovName = '';
       this.activeFruitIdx = 0;
 
-      // 天气 3D 目标位置（全场同步一致！）
-      this.cloudPos = new THREE.Vector3(-0.62, 1.85, 0.12);
-      this.cloudTarget = this.cloudPos.clone();
-      this.rainBurst = 0; // >0 时乌云倾泻 3D 雨滴
+      // 共享程序化高清贴图
+      this.barkTex = makeBarkTextures();
+      this.leafTex = makeLeafTexture();
+      this.glowTex = makeGlowTex();
+      this.beamTex = makeSunbeamTex();
 
-      this.sunPos = new THREE.Vector3(0.66, 1.92, 0.16);
+      // 天气 3D 目标位置
+      this.cloudPos = new THREE.Vector3(-0.68, 1.92, 0.14);
+      this.cloudTarget = this.cloudPos.clone();
+      this.rainBurst = 0;
+
+      this.sunPos = new THREE.Vector3(0.72, 1.98, 0.18);
       this.sunTarget = this.sunPos.clone();
-      this.sunBurst = 0;  // >0 时太阳投射强烈 3D 体积光束
+      this.sunBurst = 0;
 
       this.tmpVec = new THREE.Vector3();
       this.tmpVec2 = new THREE.Vector3();
       this.tmpQuat = new THREE.Quaternion();
       this.tmpMat = new THREE.Matrix4();
       this.tmpScale = new THREE.Vector3();
+      this.tmpEuler = new THREE.Euler();
       this.tmpCol = new THREE.Color();
       this.tmpCol2 = new THREE.Color();
+      this.tmpEm = new THREE.Color();
 
       this._buildLighting();
       this._buildStarPoolAndSprout();
       this._build3DTree();
+      this._build3DFireflies();
       this._build3DCloudAndRain();
       this._build3DSunAndBeam();
       this._initAudioAndNetwork();
       this._bindControls();
     },
 
-    /** 3D 场景基础光 + 跟随太阳移动的真实 3D 动态点光源 + 树冠核心蓝/金点光 */
+    /** 电影级三点动态布光：天光半球光 + 轮廓背光 Rim Light + 太阳动态点光 + 树心柔光 */
     _buildLighting: function () {
-      this.sunLight = new THREE.PointLight(0xffe29a, 1.4, 8.0, 1.6);
+      this.hemiLight = new THREE.HemisphereLight(0xaee6ff, 0x162447, 0.95);
+      this.root.add(this.hemiLight);
+
+      // 轮廓背光：从斜后上方勾勒出树干与树叶的晶莹高光边缘
+      this.rimLight = new THREE.DirectionalLight(0x88e8ff, 0.85);
+      this.rimLight.position.set(-1.4, 2.2, -1.6);
+      this.root.add(this.rimLight);
+
+      // 太阳真实动态点光源：随太阳飞到哪就从哪照亮 3D 树干与木纹凹凸！
+      this.sunLight = new THREE.PointLight(0xffe49e, 1.8, 9.0, 1.4);
       this.sunLight.position.copy(this.sunPos);
       this.root.add(this.sunLight);
 
-      this.treeCoreLight = new THREE.PointLight(0x3bf0ff, 1.1, 4.5, 1.8);
-      this.treeCoreLight.position.set(0, 0.9, 0.2);
+      // 树冠内部柔和生命核光
+      this.treeCoreLight = new THREE.PointLight(0x3bf0ff, 1.3, 4.8, 1.6);
+      this.treeCoreLight.position.set(0, 1.05, 0.15);
       this.root.add(this.treeCoreLight);
     },
 
-    /** 3D 星池水光底座 + 初始发光小草嫩芽 */
+    /** 精致 3D 星池水光底座 + 初始发光嫩芽小草 */
     _buildStarPoolAndSprout: function () {
-      // 发光星池底座圆环
-      var poolGeo = new THREE.CircleGeometry(0.95, 32);
+      var poolGeo = new THREE.PlaneGeometry(2.1, 2.1);
       this.poolMat = new THREE.MeshBasicMaterial({
-        color: 0x38e8d4, transparent: true, opacity: 0.24,
+        map: this.glowTex, color: 0x3bf0ff, transparent: true, opacity: 0.42,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
       var pool = new THREE.Mesh(poolGeo, this.poolMat);
       pool.rotation.x = -Math.PI / 2;
-      pool.position.y = 0.005;
+      pool.position.y = 0.006;
       this.root.add(pool);
 
-      var ringGeo = new THREE.RingGeometry(0.62, 0.67, 36);
-      this.poolRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
-        color: 0x67f5ff, transparent: true, opacity: 0.45,
+      var ringGeo = new THREE.RingGeometry(0.60, 0.635, 48);
+      this.poolRingMat = new THREE.MeshBasicMaterial({
+        color: 0x7ef9ff, transparent: true, opacity: 0.55,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-      }));
+      });
+      this.poolRing = new THREE.Mesh(ringGeo, this.poolRingMat);
       this.poolRing.rotation.x = -Math.PI / 2;
       this.poolRing.position.y = 0.012;
       this.root.add(this.poolRing);
 
-      // 初始 3D 晶莹嫩芽小草
+      // 精致 3D 晶莹嫩芽小草（采用弯曲叶片贴图，柔美生动）
       this.sproutGroup = new THREE.Group();
-      this.sproutMat = new THREE.MeshStandardMaterial({
+      this.sproutStemMat = new THREE.MeshStandardMaterial({
         color: 0x4ef7c8, emissive: 0x16a388, emissiveIntensity: 0.55,
-        roughness: 0.3, metalness: 0.15, side: THREE.DoubleSide
+        roughness: 0.35, metalness: 0.1
       });
+      var stemGeo = makeOrganicBranchGeo(
+        new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.26, 0), 0.022, 0.011, 0.14, 1.1
+      );
+      this.sproutGroup.add(new THREE.Mesh(stemGeo, this.sproutStemMat));
 
-      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.024, 0.24, 8), this.sproutMat);
-      stem.position.y = 0.12;
-      this.sproutGroup.add(stem);
+      var curvedLeaf = makeCurvedLeafGeo();
+      this.sproutLeafMat = new THREE.MeshStandardMaterial({
+        map: this.leafTex, color: 0x67f5d4, emissive: 0x18b89a, emissiveIntensity: 0.65,
+        transparent: true, alphaTest: 0.2, roughness: 0.28, side: THREE.DoubleSide
+      });
+      var l1 = new THREE.Mesh(curvedLeaf, this.sproutLeafMat);
+      l1.position.set(-0.08, 0.25, 0);
+      l1.rotation.set(0.35, 0, 0.95);
+      l1.scale.setScalar(1.35);
+      var l2 = new THREE.Mesh(curvedLeaf, this.sproutLeafMat);
+      l2.position.set(0.08, 0.25, 0);
+      l2.rotation.set(0.35, 0, -0.95);
+      l2.scale.setScalar(1.35);
+      this.sproutGroup.add(l1);
+      this.sproutGroup.add(l2);
 
-      // 左右舒展立体嫩叶
-      var leafGeo = new THREE.OctahedronGeometry(0.08, 0);
-      leafGeo.scale(1.35, 0.25, 0.55);
-      var leafL = new THREE.Mesh(leafGeo, this.sproutMat);
-      leafL.position.set(-0.08, 0.23, 0);
-      leafL.rotation.z = 0.42;
-      var leafR = new THREE.Mesh(leafGeo, this.sproutMat);
-      leafR.position.set(0.08, 0.23, 0);
-      leafR.rotation.z = -0.42;
-      this.sproutGroup.add(leafL);
-      this.sproutGroup.add(leafR);
-
-      // 周围小草簇
       for (var i = 0; i < 6; i++) {
         var ang = (i / 6) * Math.PI * 2;
-        var blade = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.14 + (i % 2) * 0.05, 5), this.sproutMat);
-        blade.position.set(Math.cos(ang) * 0.11, 0.06, Math.sin(ang) * 0.11);
-        blade.rotation.z = -Math.cos(ang) * 0.35;
-        blade.rotation.x = Math.sin(ang) * 0.35;
-        this.sproutGroup.add(blade);
+        var bGeo = makeOrganicBranchGeo(
+          new THREE.Vector3(Math.cos(ang) * 0.06, 0, Math.sin(ang) * 0.06),
+          new THREE.Vector3(Math.cos(ang) * 0.16, 0.14 + (i % 2) * 0.05, Math.sin(ang) * 0.16),
+          0.012, 0.002, 0.12, i + 2
+        );
+        this.sproutGroup.add(new THREE.Mesh(bGeo, this.sproutStemMat));
       }
       this.root.add(this.sproutGroup);
     },
 
-    /** 精细低开销 3D 生命之树（多级分形树干 + InstancedMesh 240 片立体叶 + 垂落光丝 + 16 颗悬浮星音果） */
+    /** 精致有机弯曲 3D 生命之树（凹凸木纹流光材质 + 420片带叶脉3D弯叶 + 12层体积光雾 + 24条垂落柳丝） */
     _build3DTree: function () {
       this.treeGroup = new THREE.Group();
       this.root.add(this.treeGroup);
 
+      // 高定树干材质：凹凸木纹 + 发光生命树液脉络
       this.trunkMat = new THREE.MeshStandardMaterial({
         color: COL_BLUE_HEALTH_TRUNK.clone(),
         emissive: COL_EMISSIVE_BLUE.clone(),
-        emissiveIntensity: 0.48,
-        roughness: 0.38,
-        metalness: 0.22
+        emissiveMap: this.barkTex.emissive,
+        emissiveIntensity: 0.85,
+        bumpMap: this.barkTex.bump,
+        bumpScale: 0.032,
+        roughness: 0.44,
+        metalness: 0.18
       });
 
       this.branchItems = [];
       var tips = [];
 
-      // 1. 盘绕 3D 树根
-      for (var r = 0; r < 6; r++) {
-        var rAng = (r / 6) * Math.PI * 2 + 0.25;
-        var rLen = 0.42;
-        var rGeo = new THREE.CylinderGeometry(0.016, 0.048, rLen, 6);
-        rGeo.translate(0, rLen * 0.5, 0);
+      // 1. 7 条有机弯曲盘绕树根（自然扎入星池）
+      for (var r = 0; r < 7; r++) {
+        var rAng = (r / 7) * Math.PI * 2 + 0.18;
+        var p0 = new THREE.Vector3(Math.cos(rAng) * 0.03, 0.14, Math.sin(rAng) * 0.03);
+        var p1 = new THREE.Vector3(Math.cos(rAng) * 0.48, 0.01, Math.sin(rAng) * 0.48);
+        var rGeo = makeOrganicBranchGeo(p0, p1, 0.052, 0.010, 0.18, r + 3.1);
         var rMesh = new THREE.Mesh(rGeo, this.trunkMat);
-        rMesh.position.set(Math.cos(rAng) * 0.04, 0.04, Math.sin(rAng) * 0.04);
-        var rDir = new THREE.Vector3(Math.cos(rAng) * 0.92, -0.12, Math.sin(rAng) * 0.92).normalize();
-        rMesh.quaternion.setFromUnitVectors(UP_VEC, rDir);
         this.treeGroup.add(rMesh);
-        this.branchItems.push({ mesh: rMesh, depth: 0.2 });
+        this.branchItems.push({ mesh: rMesh, depth: 0.15, isTube: true });
       }
 
-      // 2. 递归 3D 空间分形枝干（带真实三维全方位展开！）
-      var segGeoUnit = new THREE.CylinderGeometry(0.68, 1.0, 1.0, 7);
-      segGeoUnit.translate(0, 0.5, 0);
-
+      // 2. 递归构建 4 级有机 S 型弯曲 3D 分形枝干（立体饱满、毫无生硬棱角！）
       var self = this;
-      function growBranch(origin, dir, len, radius, depth, maxDepth, seed) {
-        var mesh = new THREE.Mesh(segGeoUnit, self.trunkMat);
-        mesh.position.copy(origin);
-        mesh.quaternion.setFromUnitVectors(UP_VEC, dir);
+      function growCurveBranch(p0, dir, len, rStart, depth, maxDepth, seed) {
+        var p1 = p0.clone().addScaledVector(dir, len);
+        var rEnd = rStart * (depth === 0 ? 0.64 : 0.58);
+        var geo = makeOrganicBranchGeo(p0, p1, rStart, rEnd, depth === 0 ? 0.07 : 0.14, seed);
+        var mesh = new THREE.Mesh(geo, self.trunkMat);
         self.treeGroup.add(mesh);
+        self.branchItems.push({ mesh: mesh, depth: depth, isTube: true, anchor: p0.clone() });
 
-        var endPos = origin.clone().addScaledVector(dir, len);
-        self.branchItems.push({
-          mesh: mesh,
-          depth: depth,
-          baseRad: radius,
-          baseLen: len,
-          origin: origin.clone(),
-          dir: dir.clone()
-        });
-
-        if (depth >= maxDepth - 1) {
-          tips.push(endPos.clone());
-        }
+        if (depth >= maxDepth - 1) tips.push(p1.clone());
         if (depth >= maxDepth) return;
 
-        var childCount = depth === 0 ? 3 : 2;
+        var childCount = depth === 0 ? 4 : (depth === 1 ? 3 : 2);
         for (var c = 0; c < childCount; c++) {
-          var az = (c / childCount) * Math.PI * 2 + seed * 1.37 + depth * 0.9;
-          var spread = 0.42 + depth * 0.09;
-          var newDir = dir.clone();
-          newDir.x += Math.cos(az) * spread;
-          newDir.z += Math.sin(az) * spread;
-          newDir.y = Math.max(0.28, newDir.y * 0.86);
-          newDir.normalize();
-          growBranch(endPos, newDir, len * 0.72, radius * 0.66, depth + 1, maxDepth, seed * 2.1 + c + 1.1);
+          var az = (c / childCount) * Math.PI * 2 + seed * 1.45 + depth * 0.85;
+          var spread = 0.40 + depth * 0.10;
+          var nDir = dir.clone();
+          nDir.x += Math.cos(az) * spread;
+          nDir.z += Math.sin(az) * spread;
+          nDir.y = Math.max(0.24, nDir.y * 0.84);
+          nDir.normalize();
+          growCurveBranch(p1, nDir, len * 0.70, rEnd * 0.96, depth + 1, maxDepth, seed * 2.13 + c + 1.3);
         }
       }
 
-      growBranch(new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(0, 1, 0), 0.56, 0.078, 0, 3, 1.7);
+      growCurveBranch(new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(0, 1, 0), 0.54, 0.086, 0, 3, 2.3);
 
-      // 3. 240 片 3D 立体树叶（单次 InstancedMesh Draw Call，极度流畅！）
-      var leafCount = 240;
-      var leafGeo = new THREE.OctahedronGeometry(0.068, 0);
-      leafGeo.scale(1.25, 0.32, 0.75);
+      // 3. 树冠内部 12 层柔和体积光雾 Sprite（赋予电影级阿凡达灵魂之树通透氛围）
+      this.canopySprites = [];
+      this.canopyGlowMat = new THREE.SpriteMaterial({
+        map: this.glowTex, color: 0x3bf0ff, transparent: true, opacity: 0.24,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      for (var cs = 0; cs < 12; cs++) {
+        var sp = new THREE.Sprite(this.canopyGlowMat);
+        var ca = (cs / 12) * Math.PI * 2;
+        var cr = cs < 4 ? 0.20 : 0.52;
+        sp.position.set(Math.cos(ca) * cr, 1.12 + (cs % 3) * 0.16, Math.sin(ca) * cr);
+        sp.scale.setScalar(0.68 + (cs % 3) * 0.18);
+        this.treeGroup.add(sp);
+        this.canopySprites.push(sp);
+      }
+
+      // 4. 420 片精细带叶脉的 3D 弯曲立体树叶（单次 InstancedMesh Draw Call！）
+      var leafCount = 420;
+      var leafGeo = makeCurvedLeafGeo();
       this.leafMat = new THREE.MeshStandardMaterial({
+        map: this.leafTex,
         color: COL_BLUE_HEALTH_LEAF.clone(),
         emissive: COL_EMISSIVE_BLUE.clone(),
-        emissiveIntensity: 0.65,
-        roughness: 0.25,
-        metalness: 0.15,
+        emissiveIntensity: 0.62,
         transparent: true,
-        opacity: 0.92
+        alphaTest: 0.22,
+        roughness: 0.28,
+        metalness: 0.12,
+        side: THREE.DoubleSide
       });
       this.leafInstanced = new THREE.InstancedMesh(leafGeo, this.leafMat, leafCount);
       this.leafInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -236,81 +435,113 @@
 
       this.leafData = [];
       for (var li = 0; li < leafCount; li++) {
-        var tp = tips[li % tips.length] || new THREE.Vector3(0, 1.2, 0);
+        var tp = tips[li % tips.length] || new THREE.Vector3(0, 1.25, 0);
         var phi = Math.acos(1 - 2 * ((li * 0.618033) % 1));
         var theta = li * 2.39996;
-        var rad = 0.08 + ((li % 13) / 13) * 0.34;
+        var rad = 0.06 + Math.sqrt((li % 17) / 17) * 0.38;
         var pos = new THREE.Vector3(
           tp.x + Math.sin(phi) * Math.cos(theta) * rad,
-          tp.y + Math.cos(phi) * rad * 0.78,
+          tp.y + Math.cos(phi) * rad * 0.72,
           tp.z + Math.sin(phi) * Math.sin(theta) * rad
         );
         this.leafData.push({
           basePos: pos,
-          rotX: (li * 0.7) % Math.PI,
-          rotY: (li * 1.1) % (Math.PI * 2),
-          rotZ: (li * 0.5) % Math.PI,
-          scale: 0.72 + (li % 5) * 0.18,
-          revealAt: 0.18 + (li / leafCount) * 0.72,
-          phase: li * 0.37
+          rotX: 0.3 + (li % 7) * 0.32,
+          rotY: theta % (Math.PI * 2),
+          rotZ: (li % 5) * 0.45 - 0.9,
+          scale: 0.68 + (li % 6) * 0.16,
+          revealAt: 0.16 + (li / leafCount) * 0.74,
+          phase: li * 0.31
         });
       }
 
-      // 4. 16 条 3D 垂落时光光丝
+      // 5. 24 条带渐变光点的 3D 垂落时光柳丝
       this.willowMat = new THREE.MeshBasicMaterial({
-        color: 0x67f5ff, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, depthWrite: false
+        map: this.beamTex, color: 0x67f5ff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
-      var willowGeo = new THREE.CylinderGeometry(0.003, 0.005, 0.42, 4);
-      willowGeo.translate(0, -0.21, 0);
+      var willowGeo = new THREE.PlaneGeometry(0.016, 0.52);
+      willowGeo.translate(0, -0.26, 0);
       this.willows = [];
-      for (var w = 0; w < 16; w++) {
-        var wa = (w / 16) * Math.PI * 2;
-        var wr = 0.48 + (w % 3) * 0.14;
+      for (var w = 0; w < 24; w++) {
+        var wa = (w / 24) * Math.PI * 2;
+        var wr = 0.44 + (w % 4) * 0.12;
         var wm = new THREE.Mesh(willowGeo, this.willowMat);
-        wm.position.set(Math.cos(wa) * wr, 1.18 + (w % 2) * 0.16, Math.sin(wa) * wr);
+        wm.position.set(Math.cos(wa) * wr, 1.22 + (w % 3) * 0.14, Math.sin(wa) * wr);
+        wm.rotation.y = wa;
         this.treeGroup.add(wm);
-        this.willows.push({ mesh: wm, ph: w * 0.6 });
+        this.willows.push({ mesh: wm, ph: w * 0.55 });
       }
 
-      // 5. 16 颗环绕树冠的 3D 悬浮星音晶果（合奏时逐颗脉冲爆亮！）
+      // 6. 16 颗环绕树冠的精致 3D 悬浮星音晶果（内晶 + 外光环）
       this.fruits = [];
-      var fruitGeo = new THREE.OctahedronGeometry(0.055, 0);
+      var fruitGeo = new THREE.OctahedronGeometry(0.048, 0);
       for (var f = 0; f < 16; f++) {
         var fa = (f / 16) * Math.PI * 2;
-        var fr = 0.56 + (f % 2) * 0.15;
+        var fr = 0.60 + (f % 2) * 0.16;
+        var fg = new THREE.Group();
         var fm = new THREE.MeshBasicMaterial({
-          color: 0x3bf0ff, transparent: true, opacity: 0.85,
+          color: 0x3bf0ff, transparent: true, opacity: 0.9,
           blending: THREE.AdditiveBlending
         });
-        var fMesh = new THREE.Mesh(fruitGeo, fm);
-        fMesh.position.set(Math.cos(fa) * fr, 1.05 + Math.sin(f * 1.5) * 0.24, Math.sin(fa) * fr);
-        fMesh.visible = false;
-        this.treeGroup.add(fMesh);
-        this.fruits.push({ mesh: fMesh, mat: fm, basePos: fMesh.position.clone(), pulse: 0, planted: false });
+        fg.add(new THREE.Mesh(fruitGeo, fm));
+        var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: this.glowTex, color: 0xffffff, transparent: true, opacity: 0.55,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        halo.scale.setScalar(0.24);
+        fg.add(halo);
+        fg.position.set(Math.cos(fa) * fr, 1.12 + Math.sin(f * 1.5) * 0.24, Math.sin(fa) * fr);
+        fg.visible = false;
+        this.treeGroup.add(fg);
+        this.fruits.push({ mesh: fg, mat: fm, basePos: fg.position.clone(), pulse: 0, planted: false });
       }
     },
 
-    /** 3D 蓬松乌云 + InstancedMesh 90 颗 3D 立体雨滴 */
+    /** 60 颗环绕树冠缓缓上升的 3D 萤火星尘（InstancedMesh 单次 Draw Call） */
+    _build3DFireflies: function () {
+      var count = 60;
+      var geo = new THREE.OctahedronGeometry(0.018, 0);
+      this.fireflyMat = new THREE.MeshBasicMaterial({
+        color: 0x7ef9ff, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      this.fireflyInstanced = new THREE.InstancedMesh(geo, this.fireflyMat, count);
+      this.fireflyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.root.add(this.fireflyInstanced);
+
+      this.fireflyData = [];
+      for (var i = 0; i < count; i++) {
+        var a = Math.random() * Math.PI * 2;
+        var r = 0.25 + Math.random() * 0.85;
+        this.fireflyData.push({
+          pos: new THREE.Vector3(Math.cos(a) * r, 0.1 + Math.random() * 1.7, Math.sin(a) * r),
+          vy: 0.12 + Math.random() * 0.22,
+          ph: Math.random() * Math.PI * 2
+        });
+      }
+    },
+
+    /** 3D 蓬松立体乌云 + InstancedMesh 90 颗晶莹 3D 水滴 */
     _build3DCloudAndRain: function () {
       this.cloudGroup = new THREE.Group();
       this.cloudGroup.position.copy(this.cloudPos);
       this.root.add(this.cloudGroup);
 
       this.cloudMat = new THREE.MeshStandardMaterial({
-        color: 0x475569, emissive: 0x1e3a5f, emissiveIntensity: 0.35,
-        roughness: 0.85, metalness: 0.05, transparent: true, opacity: 0.92
+        color: 0x52647d, emissive: 0x1d3b5c, emissiveIntensity: 0.35,
+        roughness: 0.82, metalness: 0.08, transparent: true, opacity: 0.94
       });
       var puffCoords = [
-        [0, 0.03, 0, 0.22],
-        [-0.20, -0.02, 0.04, 0.16],
-        [0.21, -0.01, -0.03, 0.17],
-        [-0.08, 0.11, -0.04, 0.15],
-        [0.10, 0.10, 0.05, 0.14],
-        [0.02, -0.04, 0.12, 0.13],
-        [-0.02, -0.04, -0.12, 0.13]
+        [0, 0.04, 0, 0.23],
+        [-0.21, -0.02, 0.04, 0.17],
+        [0.22, -0.01, -0.03, 0.18],
+        [-0.09, 0.12, -0.04, 0.16],
+        [0.11, 0.11, 0.05, 0.15],
+        [0.02, -0.04, 0.13, 0.14],
+        [-0.03, -0.04, -0.13, 0.14]
       ];
-      var puffGeo = new THREE.SphereGeometry(1, 12, 10);
+      var puffGeo = new THREE.SphereGeometry(1, 14, 12);
       for (var i = 0; i < puffCoords.length; i++) {
         var pc = puffCoords[i];
         var m = new THREE.Mesh(puffGeo, this.cloudMat);
@@ -319,12 +550,20 @@
         this.cloudGroup.add(m);
       }
 
-      // 3D 立体雨滴粒子（单次 Draw Call）
+      // 乌云底部柔光雨幕晕
+      var cloudGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.glowTex, color: 0x5ce1ff, transparent: true, opacity: 0.35,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      cloudGlow.position.y = -0.10;
+      cloudGlow.scale.set(0.75, 0.32, 1);
+      this.cloudGroup.add(cloudGlow);
+
       var rainCount = 90;
-      var rainGeo = new THREE.ConeGeometry(0.012, 0.085, 5);
-      rainGeo.rotateX(Math.PI); // 尖端朝上/水滴感
+      var rainGeo = new THREE.ConeGeometry(0.014, 0.095, 6);
+      rainGeo.rotateX(Math.PI);
       this.rainMat = new THREE.MeshBasicMaterial({
-        color: 0x7ef9ff, transparent: true, opacity: 0.88,
+        color: 0x8ef9ff, transparent: true, opacity: 0.90,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
       this.rainInstanced = new THREE.InstancedMesh(rainGeo, this.rainMat, rainCount);
@@ -333,66 +572,55 @@
 
       this.rainDrops = [];
       for (var k = 0; k < rainCount; k++) {
-        this.rainDrops.push({
-          pos: new THREE.Vector3(0, -10, 0),
-          vel: new THREE.Vector3(0, -2.4, 0),
-          active: false,
-          life: 0
-        });
+        this.rainDrops.push({ pos: new THREE.Vector3(0, -10, 0), vel: new THREE.Vector3(0, -2.4, 0), active: false, life: 0 });
       }
       this.rainCursor = 0;
     },
 
-    /** 3D 立体太阳 + 真实 3D 体积光锥（精准斜射照在树冠上！） */
+    /** 3D 炽热太阳 + 多层日冕光晕 + 羽化丁达尔 3D 体积光锥精准照树！ */
     _build3DSunAndBeam: function () {
       this.sunGroup = new THREE.Group();
       this.sunGroup.position.copy(this.sunPos);
       this.root.add(this.sunGroup);
 
-      // 太阳炽白暖金核
       var sunCore = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 18, 14),
-        new THREE.MeshBasicMaterial({ color: 0xfff5c2 })
+        new THREE.SphereGeometry(0.16, 20, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfff8d6 })
       );
       this.sunGroup.add(sunCore);
 
-      // 太阳外层日冕光晕
-      this.sunCorona = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 16, 12),
-        new THREE.MeshBasicMaterial({
-          color: 0xffb830, transparent: true, opacity: 0.42,
-          blending: THREE.AdditiveBlending, depthWrite: false
-        })
-      );
+      this.sunCorona = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.glowTex, color: 0xffc847, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      this.sunCorona.scale.setScalar(0.95);
       this.sunGroup.add(this.sunCorona);
 
-      // 8 道 3D 旋转阳光芒刺
       this.sunRaysGroup = new THREE.Group();
-      var rayGeo = new THREE.ConeGeometry(0.022, 0.18, 4);
-      rayGeo.translate(0, 0.25, 0);
+      var rayGeo = new THREE.ConeGeometry(0.022, 0.20, 4);
+      rayGeo.translate(0, 0.26, 0);
       var rayMat = new THREE.MeshBasicMaterial({
-        color: 0xffe082, transparent: true, opacity: 0.85,
+        color: 0xffe48f, transparent: true, opacity: 0.82,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 10; i++) {
         var rm = new THREE.Mesh(rayGeo, rayMat);
-        rm.rotation.z = (i / 8) * Math.PI * 2;
+        rm.rotation.z = (i / 10) * Math.PI * 2;
         this.sunRaysGroup.add(rm);
       }
       this.sunGroup.add(this.sunRaysGroup);
 
-      // 3D 体积阳光光束圆锥：从太阳精准斜射向 3D 生命之树！
-      var beamGeo = new THREE.CylinderGeometry(0.11, 0.68, 1.0, 16, 1, true);
+      // 羽化丁达尔 3D 太阳体积光束圆锥
+      var beamGeo = new THREE.CylinderGeometry(0.10, 0.78, 1.0, 20, 1, true);
       beamGeo.translate(0, -0.5, 0);
       this.sunBeamMat = new THREE.MeshBasicMaterial({
-        color: 0xffdc7a, transparent: true, opacity: 0.16,
+        map: this.beamTex, color: 0xffe082, transparent: true, opacity: 0.28,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
       this.sunBeam = new THREE.Mesh(beamGeo, this.sunBeamMat);
       this.root.add(this.sunBeam);
     },
 
-    /** 发射一批 3D 雨滴从当前乌云精准落向树冠 */
     _spawnRainBurst: function (count) {
       for (var i = 0; i < count; i++) {
         var d = this.rainDrops[this.rainCursor % this.rainDrops.length];
@@ -400,20 +628,18 @@
         d.active = true;
         d.life = 0;
         d.pos.set(
-          this.cloudPos.x + (Math.random() - 0.5) * 0.42,
+          this.cloudPos.x + (Math.random() - 0.5) * 0.44,
           this.cloudPos.y - 0.12 - Math.random() * 0.14,
-          this.cloudPos.z + (Math.random() - 0.5) * 0.32
+          this.cloudPos.z + (Math.random() - 0.5) * 0.34
         );
-        // 微微朝向树干中心飘落，确保雨滴真实打到树冠上
         d.vel.set(
-          (-this.cloudPos.x) * 0.28 + (Math.random() - 0.5) * 0.2,
-          -2.1 - Math.random() * 0.9,
-          (-this.cloudPos.z) * 0.28 + (Math.random() - 0.5) * 0.2
+          (-this.cloudPos.x) * 0.30 + (Math.random() - 0.5) * 0.18,
+          -2.15 - Math.random() * 0.85,
+          (-this.cloudPos.z) * 0.30 + (Math.random() - 0.5) * 0.18
         );
       }
     },
 
-    /** 初始化实时音频引擎与全场同步网络 */
     _initAudioAndNetwork: function () {
       var self = this;
       var params = new URLSearchParams(location.search);
@@ -462,14 +688,11 @@
         onMessage: function (topic, data) {
           if (!data) return;
           if (topic === 'weather') {
-            if (data.uid === self.uid) return; // 本地已立即触发
+            if (data.uid === self.uid) return;
             self._applyWeatherAction(data, false);
           } else if (topic === 'cmd') {
-            if (data.action === 'symphony') {
-              self._triggerGoldenSymphony(data.seed || 1219);
-            } else if (data.action === 'reset') {
-              self._resetRound();
-            }
+            if (data.action === 'symphony') self._triggerGoldenSymphony(data.seed || 1219);
+            else if (data.action === 'reset') self._resetRound();
           }
         }
       });
@@ -478,10 +701,6 @@
       this.net.connect();
     },
 
-    /**
-     * 核心联动动作：无论是自己点还是全场任意其他观众点，
-     * 所有手机同步移动 3D 乌云/太阳、同步更新水光平衡、并且**全场所有手机同步发出声音**！
-     */
     _applyWeatherAction: function (data, isLocal) {
       if (this.goldenTriggered || this.composingPhase || this.audio.getMode() === 'symphony') return;
 
@@ -490,10 +709,9 @@
       if (!isLocal && allowSound) this.lastRemoteSoundAt = now;
 
       if (data.type === 'rain') {
-        // 乌云飞往新位置并倾泻 3D 雨水！
         if (typeof data.tx === 'number') this.cloudTarget.set(data.tx, data.ty, data.tz);
         this.rainBurst = 1.65;
-        this._spawnRainBurst(26);
+        this._spawnRainBurst(28);
         this.balance = Math.max(-1.0, this.balance - 0.14);
 
         var slotIdx = (typeof data.slotIdx === 'number') ? (data.slotIdx % 16) : Math.floor(Math.random() * 16);
@@ -502,7 +720,6 @@
         this.fruits[slotIdx].pulse = 1.0;
         this.fruits[slotIdx].mesh.visible = true;
       } else {
-        // 太阳飞往新位置并向 3D 树投射强光束！
         if (typeof data.tx === 'number') this.sunTarget.set(data.tx, data.ty, data.tz);
         this.sunBurst = 1.65;
         this.balance = Math.min(1.0, this.balance + 0.14);
@@ -511,11 +728,9 @@
         this.audio.plantChord(barIdx, data.chordId || 0, data.tag || '观众', !allowSound);
       }
 
-      // 处于蓝色均衡区间内，每次操作额外推高一点点成长反馈
       if (Math.abs(this.balance) <= 0.32) {
         this.growth = Math.min(1.0, this.growth + 0.018);
       }
-
       this._syncHud();
     },
 
@@ -526,9 +741,8 @@
       this.audio.start();
       if (navigator.vibrate) { try { navigator.vibrate(14); } catch (e) {} }
 
-      // 随机生成乌云或太阳在树冠上方的全新 3D 空间坐标（全场共享同一目标点！）
-      var tx = (Math.random() - 0.5) * 1.75;
-      var ty = 1.62 + Math.random() * 0.48;
+      var tx = (Math.random() - 0.5) * 1.80;
+      var ty = 1.68 + Math.random() * 0.46;
       var tz = (Math.random() - 0.5) * 0.72;
       var payload = {
         type: type,
@@ -653,7 +867,6 @@
         });
       }
 
-      // 导播控台 (?host=1)
       var btnHostPlay = document.getElementById('btn-host-play');
       if (btnHostPlay) {
         btnHostPlay.addEventListener('click', function () {
@@ -682,8 +895,7 @@
       if (bottomEl) bottomEl.classList.toggle('playing-hide', hideDock);
 
       if (balDot) {
-        var pctLeft = 50 + this.displayBalance * 46;
-        balDot.style.left = pctLeft.toFixed(1) + '%';
+        balDot.style.left = (50 + this.displayBalance * 46).toFixed(1) + '%';
       }
 
       if (!phaseEl || !fillEl) return;
@@ -718,29 +930,24 @@
       var dt = Math.min(0.05, (dtMs || 16) / 1000);
       this.time += dt;
 
-      // 1. 更新 AR.js 稳锚姿态滤波
       window.AR_TREE_SPACE.updatePoseFilter(dt);
 
-      // 2. 更新「水光平衡竞争与加速生长」核心逻辑
+      // 1. 水光平衡竞争与加速生长逻辑
       this.displayBalance += (this.balance - this.displayBalance) * Math.min(1, dt * 5.0);
 
       if (!this.goldenTriggered && window.AR_TREE_SPACE.started) {
         if (Math.abs(this.balance) <= 0.30) {
-          // 蓝色均衡态：越保持均衡，树长得越快！
           if (this.growth > 0.005 || this.rainBurst > 0 || this.sunBurst > 0) {
             this.balancedStreak = Math.min(12, this.balancedStreak + dt);
             var speed = 0.022 + this.balancedStreak * 0.0042;
             this.growth = Math.min(1.0, this.growth + speed * dt);
           }
         } else {
-          // 水太多（发白发蔫）或阳光太多（发黑）：连击清零，树缓慢萎缩变小！
           this.balancedStreak = 0;
           this.growth = Math.max(0.0, this.growth - 0.022 * dt);
         }
 
-        // 长成 100% 参天大树 -> 从蓝色蜕变为璀璨金色 -> 自动触发全场手机同步合奏！
         if (this.growth >= 1.0 && !this.goldenTriggered) {
-          // 使用 10 秒时间桶生成全场一致种子，即便多台手机同时触达 100% 也编译出完全同一首曲子！
           var autoSeed = Math.floor(Date.now() / 10000);
           this.net.publish('cmd', { action: 'symphony', seed: autoSeed });
           this._triggerGoldenSymphony(autoSeed);
@@ -750,17 +957,14 @@
       this.displayGrowth += (this.growth - this.displayGrowth) * Math.min(1, dt * 1.8);
       var g = this.displayGrowth;
 
-      if (this.goldenTriggered) {
-        this.goldBlend = Math.min(1.0, this.goldBlend + dt * 0.75);
-      } else {
-        this.goldBlend = Math.max(0.0, this.goldBlend - dt * 1.2);
-      }
+      if (this.goldenTriggered) this.goldBlend = Math.min(1.0, this.goldBlend + dt * 0.75);
+      else this.goldBlend = Math.max(0.0, this.goldBlend - dt * 1.2);
 
-      // 3. 根据水光状态平滑过渡 3D 树干 & 3D 树叶颜色（发白发蔫 <-> 星海蓝 <-> 焦黑 <-> 璀璨金）
+      // 2. 生态光影材质过渡（白蔫 <-> 星海蓝 <-> 黑焦 <-> 璀璨金）
       var bVal = this.displayBalance;
       var trunkCol = this.tmpCol.copy(COL_BLUE_HEALTH_TRUNK);
       var leafCol = this.tmpCol2.copy(COL_BLUE_HEALTH_LEAF);
-      var emCol = COL_EMISSIVE_BLUE.clone();
+      var emCol = this.tmpEm.copy(COL_EMISSIVE_BLUE);
       var wiltDroop = 0;
 
       if (bVal < -0.25) {
@@ -768,13 +972,13 @@
         trunkCol.lerp(COL_WHITE_WILT_TRUNK, wk);
         leafCol.lerp(COL_WHITE_WILT_LEAF, wk);
         emCol.lerp(COL_EMISSIVE_WILT, wk);
-        wiltDroop = wk * 0.28;
+        wiltDroop = wk * 0.32;
       } else if (bVal > 0.25) {
         var bk = Math.min(1, (bVal - 0.25) / 0.55);
         trunkCol.lerp(COL_BLACK_BURN_TRUNK, bk);
         leafCol.lerp(COL_BLACK_BURN_LEAF, bk);
         emCol.lerp(COL_EMISSIVE_BURN, bk);
-        wiltDroop = bk * 0.16;
+        wiltDroop = bk * 0.18;
       }
 
       if (this.goldBlend > 0.001) {
@@ -786,21 +990,30 @@
 
       this.trunkMat.color.copy(trunkCol);
       this.trunkMat.emissive.copy(emCol);
+      this.trunkMat.emissiveIntensity = 0.72 + Math.sin(this.time * 2.4) * 0.16 + this.goldBlend * 0.45;
+      this.barkTex.emissive.offset.y = -this.time * 0.16; // 树干生命能量脉络持续向上流动！
+
       this.leafMat.color.copy(leafCol);
       this.leafMat.emissive.copy(emCol);
-      this.sproutMat.color.copy(leafCol);
-      this.sproutMat.emissive.copy(emCol);
+      this.sproutStemMat.color.copy(leafCol);
+      this.sproutLeafMat.color.copy(leafCol);
       this.poolMat.color.copy(leafCol);
-      this.treeCoreLight.color.copy(leafCol);
-      this.treeCoreLight.intensity = 0.8 + g * 1.1 + this.goldBlend * 0.8;
+      this.poolRingMat.color.copy(leafCol);
+      this.canopyGlowMat.color.copy(leafCol);
+      this.canopyGlowMat.opacity = Math.max(0, (g - 0.28) / 0.72) * (0.24 + this.goldBlend * 0.18);
+      this.fireflyMat.color.copy(this.goldBlend > 0.3 ? COL_GOLD_BLOOM_LEAF : leafCol);
 
-      // 4. 更新星池、小草与 3D 枝干真实抽条生长
+      this.treeCoreLight.color.copy(leafCol);
+      this.treeCoreLight.intensity = 1.0 + g * 1.4 + this.goldBlend * 1.0;
+      this.rimLight.color.copy(leafCol);
+
+      // 3. 星池、嫩芽小草与有机弯曲枝干逐级成长
       this.poolRing.rotation.z = this.time * 0.35;
-      var sproutS = g < 0.35 ? (0.95 + g * 1.2) : Math.max(0.45, 1.37 - (g - 0.35) * 1.2);
+      var sproutS = g < 0.35 ? (0.95 + g * 1.15) : Math.max(0.45, 1.35 - (g - 0.35) * 1.15);
       this.sproutGroup.scale.setScalar(sproutS);
       this.sproutGroup.rotation.z = Math.sin(this.time * 2.2) * 0.06;
 
-      var depthLevel = g * 4.6;
+      var depthLevel = g * 4.5;
       for (var bi = 0; bi < this.branchItems.length; bi++) {
         var bItem = this.branchItems[bi];
         var prog = Math.max(0, Math.min(1, depthLevel - bItem.depth));
@@ -808,16 +1021,11 @@
           bItem.mesh.visible = false;
         } else {
           bItem.mesh.visible = true;
-          if (bItem.baseRad) {
-            var thick = bItem.baseRad * (0.35 + prog * 0.65);
-            bItem.mesh.scale.set(thick, bItem.baseLen * prog, thick);
-          } else {
-            bItem.mesh.scale.setScalar(prog);
-          }
+          bItem.mesh.scale.setScalar(0.15 + prog * 0.85);
         }
       }
 
-      // 5. 更新 240 片 3D 树叶 InstancedMesh（含微风摇曳与发蔫下垂！）
+      // 4. 420 片带叶脉 3D 弯曲立体树叶 InstancedMesh
       for (var li = 0; li < this.leafData.length; li++) {
         var ld = this.leafData[li];
         var lProg = Math.max(0, Math.min(1, (g - ld.revealAt) / 0.16));
@@ -827,52 +1035,63 @@
           var s = ld.scale * lProg * (1 + this.goldBlend * 0.22);
           this.tmpScale.set(s, s, s);
         }
-        var sway = Math.sin(this.time * 2.1 + ld.phase) * 0.025;
+        var sway = Math.sin(this.time * 2.0 + ld.phase) * 0.024;
         this.tmpVec.set(
           ld.basePos.x + sway,
-          ld.basePos.y - wiltDroop * 0.18 + Math.cos(this.time * 1.8 + ld.phase) * 0.015,
+          ld.basePos.y - wiltDroop * 0.18 + Math.cos(this.time * 1.7 + ld.phase) * 0.014,
           ld.basePos.z + sway * 0.7
         );
-        this.tmpQuat.setFromEuler(new THREE.Euler(ld.rotX + wiltDroop, ld.rotY + sway * 2, ld.rotZ));
+        this.tmpEuler.set(ld.rotX + wiltDroop * 1.3, ld.rotY + sway * 2.5, ld.rotZ);
+        this.tmpQuat.setFromEuler(this.tmpEuler);
         this.tmpMat.compose(this.tmpVec, this.tmpQuat, this.tmpScale);
         this.leafInstanced.setMatrixAt(li, this.tmpMat);
       }
       this.leafInstanced.instanceMatrix.needsUpdate = true;
 
-      // 6. 更新垂落时光光丝与悬浮星音晶果
-      var wVis = Math.max(0, Math.min(1, (g - 0.55) / 0.35));
-      this.willowMat.opacity = wVis * (0.45 + this.goldBlend * 0.35);
-      this.willowMat.color.copy(this.goldBlend > 0.3 ? COL_GOLD_BLOOM_LEAF : COL_BLUE_HEALTH_LEAF);
+      // 5. 60 颗上升 3D 萤火星尘
+      for (var fi = 0; fi < this.fireflyData.length; fi++) {
+        var ff = this.fireflyData[fi];
+        ff.pos.y += ff.vy * dt;
+        ff.pos.x += Math.sin(this.time * 1.4 + ff.ph) * 0.08 * dt;
+        if (ff.pos.y > 1.85) ff.pos.y = 0.08;
+        var fs = (0.35 + g * 0.75) * (0.65 + 0.35 * Math.sin(this.time * 3.0 + ff.ph));
+        this.tmpScale.setScalar(fs);
+        this.tmpMat.compose(ff.pos, this.tmpQuat.identity(), this.tmpScale);
+        this.fireflyInstanced.setMatrixAt(fi, this.tmpMat);
+      }
+      this.fireflyInstanced.instanceMatrix.needsUpdate = true;
+
+      // 6. 24 条垂落时光柳丝与 16 颗星音晶果
+      var wVis = Math.max(0, Math.min(1, (g - 0.52) / 0.36));
+      this.willowMat.opacity = wVis * (0.52 + this.goldBlend * 0.36);
+      this.willowMat.color.copy(this.goldBlend > 0.3 ? COL_GOLD_BLOOM_LEAF : leafCol);
       for (var wi = 0; wi < this.willows.length; wi++) {
         this.willows[wi].mesh.visible = wVis > 0.02;
         this.willows[wi].mesh.scale.y = wVis;
-        this.willows[wi].mesh.rotation.z = Math.sin(this.time * 1.8 + this.willows[wi].ph) * 0.08;
+        this.willows[wi].mesh.rotation.z = Math.sin(this.time * 1.8 + this.willows[wi].ph) * 0.09;
       }
 
-      for (var fi = 0; fi < this.fruits.length; fi++) {
-        var fr = this.fruits[fi];
+      for (var frIdx = 0; frIdx < this.fruits.length; frIdx++) {
+        var fr = this.fruits[frIdx];
         fr.pulse = Math.max(0, fr.pulse - dt * 2.2);
         if (fr.planted && g > 0.25) {
           fr.mesh.visible = true;
-          fr.mesh.position.y = fr.basePos.y * (0.45 + g * 0.55) + Math.sin(this.time * 2.4 + fi) * 0.03;
+          fr.mesh.position.y = fr.basePos.y * (0.45 + g * 0.55) + Math.sin(this.time * 2.4 + frIdx) * 0.03;
           fr.mesh.rotation.y += dt * 1.6;
-          var fs = 0.75 + fr.pulse * 0.95;
-          fr.mesh.scale.setScalar(fs);
-          fr.mat.color.copy(this.goldBlend > 0.3 ? COL_GOLD_BLOOM_LEAF : COL_BLUE_HEALTH_LEAF);
+          fr.mesh.scale.setScalar(0.8 + fr.pulse * 0.9);
+          fr.mat.color.copy(this.goldBlend > 0.3 ? COL_GOLD_BLOOM_LEAF : leafCol);
         } else {
           fr.mesh.visible = false;
         }
       }
 
-      // 7. 更新 3D 乌云位置与 3D 立体雨滴倾泻
+      // 7. 3D 乌云平滑移位与倾泻 3D 水滴
       this.cloudPos.lerp(this.cloudTarget, Math.min(1, dt * 3.8));
       this.cloudGroup.position.copy(this.cloudPos);
       this.cloudGroup.position.y += Math.sin(this.time * 1.9) * 0.035;
       this.rainBurst = Math.max(0, this.rainBurst - dt);
-      this.cloudMat.emissiveIntensity = 0.28 + Math.min(1, this.rainBurst) * 0.65;
-      if (this.rainBurst > 0.15 && Math.random() < 0.65) {
-        this._spawnRainBurst(4);
-      }
+      this.cloudMat.emissiveIntensity = 0.28 + Math.min(1, this.rainBurst) * 0.72;
+      if (this.rainBurst > 0.15 && Math.random() < 0.65) this._spawnRainBurst(4);
 
       for (var ri = 0; ri < this.rainDrops.length; ri++) {
         var rd = this.rainDrops[ri];
@@ -895,7 +1114,7 @@
       }
       this.rainInstanced.instanceMatrix.needsUpdate = true;
 
-      // 8. 更新 3D 太阳位置、真实 3D PointLight 与精准打向树冠的 3D 体积光锥！
+      // 8. 3D 太阳平滑移位、真实动态点光与羽化丁达尔体积光锥精准打树！
       this.sunPos.lerp(this.sunTarget, Math.min(1, dt * 3.8));
       this.sunGroup.position.copy(this.sunPos);
       this.sunGroup.position.y += Math.cos(this.time * 1.7) * 0.035;
@@ -903,12 +1122,11 @@
       this.sunBurst = Math.max(0, this.sunBurst - dt);
 
       var sunBoost = Math.min(1, this.sunBurst);
-      this.sunCorona.scale.setScalar(1.0 + sunBoost * 0.35 + Math.sin(this.time * 3.2) * 0.06);
+      this.sunCorona.scale.setScalar(0.95 + sunBoost * 0.42 + Math.sin(this.time * 3.2) * 0.06);
       this.sunLight.position.copy(this.sunGroup.position);
-      this.sunLight.intensity = 1.2 + sunBoost * 2.4 + Math.max(0, this.displayBalance) * 1.4;
+      this.sunLight.intensity = 1.6 + sunBoost * 2.8 + Math.max(0, this.displayBalance) * 1.5;
 
-      // 让 3D 体积阳光光锥从太阳精准斜射对准 3D 树的树冠中心！
-      var treeTargetY = 0.25 + g * 0.85;
+      var treeTargetY = 0.25 + g * 0.90;
       this.tmpVec.set(0, treeTargetY, 0);
       this.tmpVec2.subVectors(this.tmpVec, this.sunGroup.position);
       var beamLen = this.tmpVec2.length();
@@ -916,11 +1134,10 @@
         this.sunBeam.position.copy(this.sunGroup.position);
         this.tmpVec2.divideScalar(beamLen);
         this.sunBeam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), this.tmpVec2);
-        this.sunBeam.scale.set(1 + sunBoost * 0.35, beamLen, 1 + sunBoost * 0.35);
+        this.sunBeam.scale.set(1 + sunBoost * 0.42, beamLen, 1 + sunBoost * 0.42);
       }
-      this.sunBeamMat.opacity = 0.10 + sunBoost * 0.28 + Math.max(0, this.displayBalance) * 0.15;
+      this.sunBeamMat.opacity = 0.22 + sunBoost * 0.40 + Math.max(0, this.displayBalance) * 0.18;
 
-      // 每 ~0.15s 刷新一次 HUD 平衡指示点
       if (Math.floor(this.time * 8) !== this._lastHudTick) {
         this._lastHudTick = Math.floor(this.time * 8);
         this._syncHud();
