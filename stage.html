@@ -97,9 +97,11 @@
   var currentChordColor = '#3bf0ff';
   var isBloom = false;      // 乐章 III 高潮盛放状态
   var symphProgress = 0;    // 完整交响演奏进度 (0..1)
-  var currentMovName = '星光汇聚中 · 欢迎大家往树上输送音符与和弦';
+  var currentMovName = '星光汇聚中 · 丢入音符与和弦，让小草长成参天生命之树';
   var totalContributions = 0;
-  var chordCursor = 0;      // 观众抛和弦时轮流写入 0..3 小节
+  var growthTarget = 0;       // 0.0 (小草嫩芽) -> 1.0 (参天生命之树)
+  var displayGrowth = 0;      // 平滑插值后的当前生长进度
+  var chordCursor = 0;        // 观众抛和弦时轮流写入 0..3 小节
   var composingPhase = false; // 点击合曲后 1.6 秒“星光汇聚编曲”仪式感过渡
   var simRunning = false;
   var simInterval = null;
@@ -116,10 +118,10 @@
   var fireflies = [];
   var treeRoots = [];
 
-  // 16 个挂在树冠上的发光音符枝位（从左到右排列成优美弧冠）
+  // 16 个挂在树冠上的发光音符枝位（tx/ty 为成树目标坐标，x/y 随树生长实时从嫩芽舒展到高空）
   var slotNodes = [];
   for (var sIdx = 0; sIdx < 16; sIdx++) {
-    slotNodes.push({ x: 0, y: 0, pulse: 0, note: null });
+    slotNodes.push({ x: 0, y: 0, tx: 0, ty: 0, pulse: 0, note: null });
   }
   // 4 个位于树干中下部的和弦星核
   var chordNodes = [];
@@ -341,7 +343,7 @@
       });
     }
 
-    // 7. 布局 16 个树冠音符枝位（优雅的拱形双层星冠，从左到右对应第 1..16 拍）
+    // 7. 布局 16 个树冠音符枝位目标坐标（成树后的优雅拱形双层星冠）
     var crownW = Math.min(W * 0.66, 820);
     var crownCenterY = H * 0.42;
     var crownArchH = Math.min(H * 0.18, 145);
@@ -349,8 +351,10 @@
       var su = i / 15;
       var sArch = Math.sin(su * Math.PI);
       var wave = (i % 2 === 0 ? -1 : 1) * 24;
-      slotNodes[i].x = W * 0.5 + (su - 0.5) * crownW;
-      slotNodes[i].y = crownCenterY - sArch * crownArchH + wave + (1 - sArch) * 32;
+      slotNodes[i].tx = W * 0.5 + (su - 0.5) * crownW;
+      slotNodes[i].ty = crownCenterY - sArch * crownArchH + wave + (1 - sArch) * 32;
+      slotNodes[i].x = slotNodes[i].tx;
+      slotNodes[i].y = slotNodes[i].ty;
     }
 
     // 8. 布局 4 个根部和弦星核（树干左右对称星池弧线）
@@ -359,6 +363,17 @@
       var cu = c / 3;
       chordNodes[c].x = W * 0.5 + (cu - 0.5) * chordW;
       chordNodes[c].y = H * 0.74 + Math.abs(cu - 0.5) * 24;
+    }
+  }
+
+  /** 按当前生长进度 g (0..1) 实时更新 16 个星果枝位坐标：小草期贴近嫩芽，成树期舒展至高空树冠 */
+  function syncSlotPositionsByGrowth(g) {
+    var baseX = W * 0.5;
+    var sproutY = H * 0.855 - 48 - g * 45;
+    var spread = Math.pow(Math.max(0.08, g), 0.78);
+    for (var i = 0; i < 16; i++) {
+      slotNodes[i].x = baseX + (slotNodes[i].tx - baseX) * spread;
+      slotNodes[i].y = sproutY + (slotNodes[i].ty - sproutY) * spread;
     }
   }
 
@@ -455,6 +470,10 @@
 
   function onProjectileLand(p) {
     totalContributions++;
+    // 每颗丢进来的音符/和弦都浇灌小草成长（约 22 颗长成完整参天大树，和弦成长加成更高）
+    var stepGrow = p.kind === 'chord' ? 0.085 : 0.048;
+    growthTarget = Math.min(1.0, growthTarget + stepGrow);
+
     if (p.kind === 'chord') {
       var ch = stageAudio.plantChord(p.barIdx, p.chordId, p.tag);
       chordNodes[p.barIdx].pulse = 1.0;
@@ -482,6 +501,8 @@
     if (composingPhase) return;
     document.getElementById('finale-banner').classList.remove('show');
     if (simRunning) toggleSim(false);
+    // 启奏完整乐章时，确保生命之树优雅长满至参天盛放姿态！
+    growthTarget = 1.0;
 
     // 1.6 秒「汇聚全场音符与和弦 · 正在生成今晚乐章」仪式感过渡，随后隆重开演
     composingPhase = true;
@@ -511,9 +532,11 @@
     if (simRunning) toggleSim(false);
     composingPhase = false;
     totalContributions = 0;
+    growthTarget = 0;
+    displayGrowth = 0;
     isBloom = false;
     symphProgress = 0;
-    currentMovName = '星光汇聚中 · 欢迎大家往树上输送音符与和弦';
+    currentMovName = '星光汇聚中 · 丢入音符与和弦，让小草长成参天生命之树';
     for (var i = 0; i < 16; i++) { slotNodes[i].note = null; slotNodes[i].pulse = 0; }
     stageAudio.resetTree();
     updateHud();
@@ -685,6 +708,96 @@
     btnMute.textContent = next ? '已静音' : '音响';
   });
 
+  /** 绘制初始晶莹嫩芽 / 星光小草（0% 时娇嫩舒展，随着大树长成自然融进树根星草！） */
+  function drawSproutGrass(tSec, g) {
+    var baseX = W * 0.5;
+    var baseY = H * 0.858;
+    // 嫩芽阶段高度与舒展度；长成大树后留在树根两侧化作柔和星光嫩草
+    var sproutScale = g < 0.35 ? (0.85 + g * 1.6) : Math.max(0.55, 1.41 - (g - 0.35) * 1.1);
+    var sway = Math.sin(tSec * 2.1) * 5 * sproutScale;
+    var stemH = 56 * sproutScale;
+    var tipX = baseX + sway;
+    var tipY = baseY - stemH;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#4ef7c8';
+    ctx.shadowBlur = 16;
+
+    // 居中晶莹主嫩茎
+    var stemGrad = ctx.createLinearGradient(baseX, baseY, tipX, tipY);
+    stemGrad.addColorStop(0, 'rgba(60, 235, 185, 0.85)');
+    stemGrad.addColorStop(1, 'rgba(140, 255, 225, 0.98)');
+    ctx.strokeStyle = stemGrad;
+    ctx.lineWidth = 3.2 * Math.min(1.2, sproutScale);
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY);
+    ctx.quadraticCurveTo(baseX + sway * 0.4, baseY - stemH * 0.55, tipX, tipY);
+    ctx.stroke();
+
+    // 左右两片舒展的发光子叶（小草灵魂造型）
+    function drawLeaf(ox, oy, dir, len, ang, col) {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(ang + Math.sin(tSec * 2.4 + dir) * 0.08);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(dir * len * 0.55, -len * 0.42, dir * len, -len * 0.14);
+      ctx.quadraticCurveTo(dir * len * 0.48, len * 0.28, 0, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawLeaf(tipX, tipY + 4, -1, 34 * sproutScale, -0.22, 'rgba(72, 245, 198, 0.88)');
+    drawLeaf(tipX, tipY + 4, 1, 34 * sproutScale, 0.22, 'rgba(95, 240, 255, 0.88)');
+
+    // 底部几簇随风摇曳的微光小草叶
+    var blades = [-26, -15, -7, 8, 18, 28];
+    for (var b = 0; b < blades.length; b++) {
+      var bx = baseX + blades[b] * (0.9 + g * 1.1);
+      var bh = (18 + (b % 3) * 11) * Math.min(1.2, sproutScale);
+      var bSway = Math.sin(tSec * 2.5 + b) * 4;
+      ctx.strokeStyle = b % 2 === 0 ? 'rgba(85, 242, 198, 0.65)' : 'rgba(90, 225, 255, 0.55)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(bx, baseY + 3);
+      ctx.quadraticCurveTo(bx + bSway * 0.4, baseY - bh * 0.55, bx + blades[b] * 0.25 + bSway, baseY - bh);
+      ctx.stroke();
+    }
+
+    // 嫩芽顶端露珠星光
+    if (g < 0.42) {
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = (1 - g / 0.42) * 0.9;
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 3.8 + Math.sin(tSec * 3.5) * 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** 计算贝塞尔曲线上 0..frac 段，实现树枝真实由内向外抽条生长！ */
+  function strokePartialQuad(x1, y1, cx, cy, x2, y2, frac) {
+    if (frac <= 0.001) return;
+    if (frac >= 0.999) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(cx, cy, x2, y2);
+      ctx.stroke();
+      return;
+    }
+    var qx = x1 + (cx - x1) * frac;
+    var qy = y1 + (cy - y1) * frac;
+    var ex = (1 - frac) * (1 - frac) * x1 + 2 * (1 - frac) * frac * cx + frac * frac * x2;
+    var ey = (1 - frac) * (1 - frac) * y1 + 2 * (1 - frac) * frac * cy + frac * frac * y2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(qx, qy, ex, ey);
+    ctx.stroke();
+  }
+
   // ==================== 60fps 主渲染循环 ====================
   var lastTs = performance.now();
   function frame(ts) {
@@ -692,15 +805,20 @@
     var dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
     var tSec = ts * 0.001;
-    var fillRatio = getFilledSlotCount() / 16;
 
-    // 1. 深空星幕与随和弦呼吸的极光
+    // 平滑推进「小草 -> 幼树 -> 参天生命之树」生长动画
+    displayGrowth += (growthTarget - displayGrowth) * Math.min(1, dt * 2.2);
+    var g = displayGrowth;
+    syncSlotPositionsByGrowth(g);
+    var fillRatio = g;
+
+    // 1. 深空星幕与随生长点亮的极光
     ctx.fillStyle = '#040610';
     ctx.fillRect(0, 0, W, H);
 
-    var bgGlow = ctx.createRadialGradient(W * 0.5, H * 0.44, 30, W * 0.5, H * 0.48, Math.max(W, H) * 0.65);
-    bgGlow.addColorStop(0, isBloom ? 'rgba(255, 212, 121, 0.22)' : 'rgba(59, 240, 255, ' + (0.07 + fillRatio * 0.14).toFixed(3) + ')');
-    bgGlow.addColorStop(0.45, 'rgba(52, 34, 124, 0.14)');
+    var bgGlow = ctx.createRadialGradient(W * 0.5, H * (0.80 - g * 0.36), 24, W * 0.5, H * (0.76 - g * 0.28), Math.max(W, H) * (0.34 + g * 0.34));
+    bgGlow.addColorStop(0, isBloom ? 'rgba(255, 212, 121, 0.22)' : 'rgba(59, 240, 255, ' + (0.06 + g * 0.14).toFixed(3) + ')');
+    bgGlow.addColorStop(0.45, 'rgba(52, 34, 124, ' + (0.06 + g * 0.10).toFixed(3) + ')');
     bgGlow.addColorStop(1, 'rgba(4, 6, 16, 0)');
     ctx.fillStyle = bgGlow;
     ctx.fillRect(0, 0, W, H);
@@ -714,144 +832,162 @@
       ctx.fill();
     }
 
-    // 2. 时光扫描光柱（指向当前正在被演奏的树冠枝位）
+    // 2. 时光扫描光柱（树长出枝冠后柔和显现）
     var curNode = slotNodes[activeSlot16];
-    if (curNode) {
+    if (curNode && g > 0.15) {
+      var beamAlpha = Math.min(1, (g - 0.15) / 0.35);
       var beamGrad = ctx.createLinearGradient(curNode.x, H * 0.15, curNode.x, H * 0.85);
       beamGrad.addColorStop(0, 'rgba(255, 212, 121, 0)');
-      beamGrad.addColorStop(0.45, isBloom ? 'rgba(255, 212, 121, 0.22)' : 'rgba(59, 240, 255, 0.14)');
+      beamGrad.addColorStop(0.45, isBloom ? ('rgba(255, 212, 121, ' + (0.22 * beamAlpha).toFixed(3) + ')') : ('rgba(59, 240, 255, ' + (0.13 * beamAlpha).toFixed(3) + ')'));
       beamGrad.addColorStop(1, 'rgba(255, 212, 121, 0)');
       ctx.fillStyle = beamGrad;
       ctx.fillRect(curNode.x - 24, H * 0.14, 48, H * 0.72);
     }
 
-    // 3. 树底星池水光波纹
-    var poolGrad = ctx.createRadialGradient(W * 0.5, H * 0.865, 12, W * 0.5, H * 0.865, Math.min(W, H) * 0.34);
-    poolGrad.addColorStop(0, isBloom ? 'rgba(255, 212, 121, 0.34)' : 'rgba(59, 240, 255, 0.24)');
-    poolGrad.addColorStop(0.55, 'rgba(92, 70, 200, 0.10)');
+    // 3. 树底星池水光波纹（随成长由小星潭扩大成光海星池）
+    var poolRad = Math.min(W, H) * (0.14 + g * 0.22);
+    var poolGrad = ctx.createRadialGradient(W * 0.5, H * 0.865, 8, W * 0.5, H * 0.865, poolRad);
+    poolGrad.addColorStop(0, isBloom ? 'rgba(255, 212, 121, 0.36)' : 'rgba(65, 242, 210, ' + (0.20 + g * 0.12).toFixed(3) + ')');
+    poolGrad.addColorStop(0.55, 'rgba(82, 90, 210, 0.10)');
     poolGrad.addColorStop(1, 'rgba(4, 6, 16, 0)');
     ctx.save();
     ctx.translate(W * 0.5, H * 0.865);
     ctx.scale(1.6, 0.28);
     ctx.fillStyle = poolGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, Math.min(W, H) * 0.34, 0, Math.PI * 2);
+    ctx.arc(0, 0, poolRad, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // 4. 丰盈星云树冠底层柔光云团（衬托繁茂花叶，绝不光秃）
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (var cl = 0; cl < canopyClouds.length; cl++) {
-      var cc = canopyClouds[cl];
-      var breathe = 1 + 0.06 * Math.sin(tSec * 1.4 + cc.ph);
-      var rad = cc.r * breathe * (0.9 + fillRatio * 0.22);
-      var cg = ctx.createRadialGradient(cc.x, cc.y, 2, cc.x, cc.y, rad);
-      var op = 0.055 + fillRatio * 0.045 + (isBloom ? 0.045 : 0);
-      if (isBloom) {
-        cg.addColorStop(0, 'rgba(255, 214, 130, ' + (op * 1.35).toFixed(3) + ')');
-        cg.addColorStop(0.55, 'rgba(255, 120, 195, ' + (op * 0.7).toFixed(3) + ')');
-      } else {
-        cg.addColorStop(0, 'rgba(' + cc.rgb[0] + ',' + cc.rgb[1] + ',' + cc.rgb[2] + ',' + op.toFixed(3) + ')');
-        cg.addColorStop(0.6, 'rgba(' + cc.rgb[0] + ',' + cc.rgb[1] + ',' + cc.rgb[2] + ',' + (op * 0.35).toFixed(3) + ')');
-      }
-      cg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(cc.x, cc.y, rad, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 5. 垂落「时光发光柳丝」光幕（随微风轻摆）
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (var ws = 0; ws < willowStrands.length; ws++) {
-      var stw = willowStrands[ws];
-      var sway = Math.sin(tSec * stw.spd + stw.ph) * 14;
-      var ex = stw.x + sway;
-      var ey = stw.y + stw.len;
-      var sg = ctx.createLinearGradient(stw.x, stw.y, ex, ey);
-      sg.addColorStop(0, 'rgba(255,255,255,0)');
-      sg.addColorStop(0.35, isBloom ? 'rgba(255, 218, 138, 0.38)' : 'rgba(110, 232, 255, 0.28)');
-      sg.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.strokeStyle = sg;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(stw.x, stw.y);
-      ctx.quadraticCurveTo(stw.x + sway * 0.35, stw.y + stw.len * 0.55, ex, ey);
-      ctx.stroke();
-
-      // 柳丝末梢垂露星点
-      ctx.fillStyle = isBloom ? '#ffd479' : stw.color;
-      ctx.globalAlpha = 0.45 + 0.35 * Math.sin(tSec * 2.2 + stw.ph);
-      ctx.beginPath();
-      ctx.arc(ex, ey - 4, 1.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
-    ctx.restore();
-
-    // 6. 盘绕树根 + 有机曲线发光树干与晶枝（外层柔光 + 内层亮芯）
-    ctx.lineCap = 'round';
-    ctx.save();
-    ctx.shadowColor = isBloom ? '#ffd479' : '#3bf0ff';
-    ctx.shadowBlur = isBloom ? 18 : 10;
-    for (var rt = 0; rt < treeRoots.length; rt++) {
-      var trt = treeRoots[rt];
-      ctx.strokeStyle = isBloom ? 'rgba(255, 216, 145, 0.65)' : 'rgba(90, 200, 255, 0.52)';
-      ctx.lineWidth = trt.w;
-      ctx.beginPath();
-      ctx.moveTo(trt.x1, trt.y1);
-      ctx.quadraticCurveTo(trt.cx, trt.cy, trt.x2, trt.y2);
-      ctx.stroke();
-    }
-    for (var bi = 0; bi < branches.length; bi++) {
-      var br = branches[bi];
-      br.glow = Math.max(0, br.glow - dt * 1.1);
-      var baseOp = 0.42 + fillRatio * 0.28 + br.glow * 0.35;
-      ctx.strokeStyle = isBloom
-        ? ('rgba(255, 224, 158, ' + Math.min(0.95, baseOp + 0.15).toFixed(2) + ')')
-        : ('rgba(' + Math.round(92 + br.glow * 155) + ', ' + Math.round(206 + fillRatio * 44) + ', 255, ' + Math.min(0.95, baseOp).toFixed(2) + ')');
-      ctx.lineWidth = br.w;
-      ctx.beginPath();
-      ctx.moveTo(br.x1, br.y1);
-      ctx.quadraticCurveTo(br.cx, br.cy, br.x2, br.y2);
-      ctx.stroke();
-
-      // 树干核心高亮能量脉络
-      if (br.depth <= 2) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.28 + br.glow * 0.45).toFixed(2) + ')';
-        ctx.lineWidth = Math.max(0.8, br.w * 0.28);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-
-    // 7. 320 片繁茂发光星叶（随微风舒展闪烁，彻底丰盈树冠！）
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (var lf = 0; lf < foliageLeaves.length; lf++) {
-      var leaf = foliageLeaves[lf];
-      var lx = leaf.bx + Math.sin(tSec * leaf.swaySpd + leaf.ph) * leaf.swayAmp;
-      var ly = leaf.by + Math.cos(tSec * leaf.swaySpd * 0.8 + leaf.ph) * (leaf.swayAmp * 0.55);
-      var tw = 0.72 + 0.28 * Math.sin(tSec * 2.1 + leaf.ph);
-      var scale = 0.85 + fillRatio * 0.38 + (isBloom ? 0.18 : 0);
-
+    // 4. 丰盈星云树冠云团（g > 0.32 后逐步苏醒浮现）
+    var cloudVis = Math.max(0, Math.min(1, (g - 0.32) / 0.55));
+    if (cloudVis > 0.01) {
       ctx.save();
-      ctx.translate(lx, ly);
-      ctx.rotate(leaf.rot + Math.sin(tSec + leaf.ph) * 0.15);
-      ctx.fillStyle = isBloom && (lf % 3 === 0) ? '#ffd479' : leaf.color;
-      ctx.globalAlpha = Math.min(0.88, leaf.alpha * tw * (0.85 + fillRatio * 0.45));
-      ctx.beginPath();
-      ctx.ellipse(0, 0, leaf.rx * scale, leaf.ry * scale, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var cl = 0; cl < canopyClouds.length; cl++) {
+        var cc = canopyClouds[cl];
+        var breathe = 1 + 0.06 * Math.sin(tSec * 1.4 + cc.ph);
+        var rad = cc.r * breathe * (0.45 + cloudVis * 0.65);
+        var cg = ctx.createRadialGradient(cc.x, cc.y, 2, cc.x, cc.y, rad);
+        var op = (0.085 + (isBloom ? 0.045 : 0)) * cloudVis;
+        if (isBloom) {
+          cg.addColorStop(0, 'rgba(255, 214, 130, ' + (op * 1.35).toFixed(3) + ')');
+          cg.addColorStop(0.55, 'rgba(255, 120, 195, ' + (op * 0.7).toFixed(3) + ')');
+        } else {
+          cg.addColorStop(0, 'rgba(' + cc.rgb[0] + ',' + cc.rgb[1] + ',' + cc.rgb[2] + ',' + op.toFixed(3) + ')');
+          cg.addColorStop(0.6, 'rgba(' + cc.rgb[0] + ',' + cc.rgb[1] + ',' + cc.rgb[2] + ',' + (op * 0.35).toFixed(3) + ')');
+        }
+        cg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(cc.x, cc.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
-    ctx.restore();
 
-    // 8. 环绕树冠缓缓上升的星尘萤火虫
-    for (var ff = 0; ff < fireflies.length; ff++) {
+    // 5. 垂落「时光发光柳丝」光幕（g > 0.62 参天大树阶段优雅垂落！）
+    var willowVis = Math.max(0, Math.min(1, (g - 0.62) / 0.35));
+    if (willowVis > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var ws = 0; ws < willowStrands.length; ws++) {
+        var stw = willowStrands[ws];
+        var curLen = stw.len * willowVis;
+        var sway = Math.sin(tSec * stw.spd + stw.ph) * 14 * willowVis;
+        var ex = stw.x + sway;
+        var ey = stw.y + curLen;
+        var sg = ctx.createLinearGradient(stw.x, stw.y, ex, ey);
+        sg.addColorStop(0, 'rgba(255,255,255,0)');
+        sg.addColorStop(0.35, isBloom ? ('rgba(255, 218, 138, ' + (0.40 * willowVis).toFixed(3) + ')') : ('rgba(110, 232, 255, ' + (0.28 * willowVis).toFixed(3) + ')'));
+        sg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = sg;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(stw.x, stw.y);
+        ctx.quadraticCurveTo(stw.x + sway * 0.35, stw.y + curLen * 0.55, ex, ey);
+        ctx.stroke();
+
+        ctx.fillStyle = isBloom ? '#ffd479' : stw.color;
+        ctx.globalAlpha = (0.45 + 0.35 * Math.sin(tSec * 2.2 + stw.ph)) * willowVis;
+        ctx.beginPath();
+        ctx.arc(ex, ey - 4, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+
+    // 6. 盘绕树根 + 有机曲线发光树干与晶枝（按 depth 0..5 随 g 从 0 -> 1 逐级抽条真实生长！）
+    if (g > 0.06) {
+      var rootProg = Math.min(1, (g - 0.06) / 0.32);
+      ctx.lineCap = 'round';
+      ctx.save();
+      ctx.shadowColor = isBloom ? '#ffd479' : '#3bf0ff';
+      ctx.shadowBlur = isBloom ? 18 : 10;
+      for (var rt = 0; rt < treeRoots.length; rt++) {
+        var trt = treeRoots[rt];
+        ctx.strokeStyle = isBloom ? 'rgba(255, 216, 145, 0.65)' : 'rgba(90, 215, 245, 0.52)';
+        ctx.lineWidth = trt.w * (0.4 + rootProg * 0.6);
+        strokePartialQuad(trt.x1, trt.y1, trt.cx, trt.cy, trt.x2, trt.y2, rootProg);
+      }
+
+      var depthLevel = g * 6.2; // 0 -> 6.2 依次长出 depth 0, 1, 2, 3, 4, 5！
+      for (var bi = 0; bi < branches.length; bi++) {
+        var br = branches[bi];
+        br.glow = Math.max(0, br.glow - dt * 1.1);
+        var brProg = Math.max(0, Math.min(1, depthLevel - br.depth));
+        if (brProg <= 0.01) continue;
+
+        var baseOp = 0.48 + g * 0.28 + br.glow * 0.35;
+        ctx.strokeStyle = isBloom
+          ? ('rgba(255, 224, 158, ' + Math.min(0.95, baseOp + 0.15).toFixed(2) + ')')
+          : ('rgba(' + Math.round(85 + br.glow * 155) + ', ' + Math.round(212 + g * 38) + ', 255, ' + Math.min(0.95, baseOp).toFixed(2) + ')');
+        ctx.lineWidth = br.w * (0.35 + brProg * 0.65);
+        strokePartialQuad(br.x1, br.y1, br.cx, br.cy, br.x2, br.y2, brProg);
+
+        if (br.depth <= 2) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.28 + br.glow * 0.45).toFixed(2) + ')';
+          ctx.lineWidth = Math.max(0.8, br.w * 0.26 * brProg);
+          strokePartialQuad(br.x1, br.y1, br.cx, br.cy, br.x2, br.y2, brProg);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 6.5 初始晶莹小草嫩芽（0% 时为主角，长大后自然留作树底星光嫩草！）
+    drawSproutGrass(tSec, g);
+
+    // 7. 320 片繁茂发光星叶（随 g 从 0.25 -> 1.0 由树心向外一片片萌发绽放！）
+    var leafReveal = Math.max(0, Math.min(1, (g - 0.22) / 0.72));
+    if (leafReveal > 0.01) {
+      var visibleLeafCount = Math.floor(foliageLeaves.length * leafReveal);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var lf = 0; lf < visibleLeafCount; lf++) {
+        var leaf = foliageLeaves[lf];
+        var lx = leaf.bx + Math.sin(tSec * leaf.swaySpd + leaf.ph) * leaf.swayAmp;
+        var ly = leaf.by + Math.cos(tSec * leaf.swaySpd * 0.8 + leaf.ph) * (leaf.swayAmp * 0.55);
+        var tw = 0.72 + 0.28 * Math.sin(tSec * 2.1 + leaf.ph);
+        var bloomK = Math.min(1, (leafReveal * foliageLeaves.length - lf) / 14);
+        var scale = (0.55 + leafReveal * 0.65 + (isBloom ? 0.16 : 0)) * bloomK;
+
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(leaf.rot + Math.sin(tSec + leaf.ph) * 0.15);
+        ctx.fillStyle = isBloom && (lf % 3 === 0) ? '#ffd479' : leaf.color;
+        ctx.globalAlpha = Math.min(0.88, leaf.alpha * tw * bloomK);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, leaf.rx * scale, leaf.ry * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // 8. 环绕树冠缓缓上升的星尘萤火虫（随成长数量渐增）
+    var flyCount = Math.floor(8 + g * (fireflies.length - 8));
+    for (var ff = 0; ff < flyCount; ff++) {
       var fly = fireflies[ff];
       fly.y += fly.vy * dt;
       fly.x += Math.sin(tSec * 1.3 + fly.ph) * 14 * dt;
@@ -868,19 +1004,21 @@
     }
     ctx.globalAlpha = 1;
 
-    // 4. 树冠 16 个旋律连线（将所有已种上的星果串成发光星轨乐谱！）
-    ctx.save();
-    ctx.strokeStyle = isBloom ? 'rgba(255, 212, 121, 0.34)' : 'rgba(59, 240, 255, 0.22)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (var li = 0; li < 16; li++) {
-      if (li === 0) ctx.moveTo(slotNodes[li].x, slotNodes[li].y);
-      else ctx.lineTo(slotNodes[li].x, slotNodes[li].y);
+    // 9. 树冠 16 个旋律连线（长出幼树后柔和显现，将已种上的星果串成发光星轨！）
+    if (g > 0.25) {
+      ctx.save();
+      ctx.strokeStyle = isBloom ? 'rgba(255, 212, 121, 0.34)' : ('rgba(59, 240, 255, ' + (0.22 * Math.min(1, (g - 0.25) / 0.4)).toFixed(3) + ')');
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (var li = 0; li < 16; li++) {
+        if (li === 0) ctx.moveTo(slotNodes[li].x, slotNodes[li].y);
+        else ctx.lineTo(slotNodes[li].x, slotNodes[li].y);
+      }
+      ctx.stroke();
+      ctx.restore();
     }
-    ctx.stroke();
-    ctx.restore();
 
-    // 5. 绘制 16 颗树冠旋律音符果（带音名 + 观众编号！）
+    // 10. 绘制 16 颗树冠旋律音符果（小草阶段隐藏未种上的空圆环，画面极简纯净！）
     for (var ni = 0; ni < 16; ni++) {
       var nd = slotNodes[ni];
       nd.pulse = Math.max(0, nd.pulse - dt * 2.4);
@@ -904,7 +1042,6 @@
         ctx.fill();
         ctx.restore();
 
-        // 标注音名与种树观众编号
         ctx.font = '800 11px -apple-system, sans-serif';
         ctx.fillStyle = isScanning ? '#ffd479' : 'rgba(255,255,255,0.9)';
         ctx.textAlign = 'center';
@@ -912,12 +1049,11 @@
         ctx.font = '600 10px -apple-system, sans-serif';
         ctx.fillStyle = 'rgba(220,235,255,0.65)';
         ctx.fillText(nd.note.tag, nd.x, nd.y + r + 13);
-      } else {
-        // 空枝位星环（提示观众还可以往这里丢音符！）
-        ctx.strokeStyle = isScanning ? 'rgba(59, 240, 255, 0.85)' : 'rgba(255, 255, 255, 0.22)';
-        ctx.lineWidth = isScanning ? 2 : 1.2;
+      } else if (g > 0.35) {
+        ctx.strokeStyle = isScanning ? 'rgba(59, 240, 255, 0.72)' : 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = isScanning ? 2 : 1.1;
         ctx.beginPath();
-        ctx.arc(nd.x, nd.y, 7 + nd.pulse * 4, 0, Math.PI * 2);
+        ctx.arc(nd.x, nd.y, 6 + nd.pulse * 3, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
