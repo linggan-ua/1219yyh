@@ -7,11 +7,11 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'yyh-ar-tree-space-v1';
+  var STORAGE_KEY = 'yyh-ar-tree-space-v2';
   var DEFAULTS = {
-    px: 0, py: 0.45, pz: 0,
+    px: 0, py: 0.45, pz: 2,
     rx: -90, ry: 0, rz: 0,
-    scale: 1.0,
+    scale: 1.1,
     showBox: false
   };
 

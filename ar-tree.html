@@ -20,9 +20,9 @@
 </script>
 <script src="aframe.min.js"></script>
 <script src="aframe-ar.js"></script>
-<script src="js/tree-net.js?v=22"></script>
-<script src="js/ar-tree-space.js?v=22"></script>
-<script src="js/ar-tree-scene.js?v=22"></script>
+<script src="js/tree-net.js?v=23"></script>
+<script src="js/ar-tree-space.js?v=23"></script>
+<script src="js/ar-tree-scene.js?v=23"></script>
 <style>
 :root {
   --cyan: #3bf0ff;
@@ -257,7 +257,7 @@ body.preview-backdrop::before {
 
   <!-- 严格复用 aoyuar / cubemap.html 稳锚标定 + stage-probe 二阶 1-Euro 防抖 -->
   <a-marker id="ar-marker" type="pattern" url="assets/patterns/pattern-concert-note.patt" emitevents="true">
-    <a-entity id="stage-probe" rotation="-90 0 0" position="0 0.45 0" scale="1 1 1"></a-entity>
+    <a-entity id="stage-probe" rotation="-90 0 0" position="0 0.45 2" scale="1.1 1.1 1.1"></a-entity>
   </a-marker>
 
   <a-entity id="stage-root">
@@ -323,11 +323,11 @@ body.preview-backdrop::before {
     </div>
     <div class="dbg-row"><b>PosX</b><input type="range" id="dbg-px" min="-2" max="2" step="0.05"><span id="val-px">0</span></div>
     <div class="dbg-row"><b>PosY</b><input type="range" id="dbg-py" min="-2" max="2" step="0.05"><span id="val-py">0.45</span></div>
-    <div class="dbg-row"><b>PosZ</b><input type="range" id="dbg-pz" min="-2" max="2" step="0.05"><span id="val-pz">0</span></div>
+    <div class="dbg-row"><b>PosZ</b><input type="range" id="dbg-pz" min="-2" max="4" step="0.05"><span id="val-pz">2.00</span></div>
     <div class="dbg-row"><b>RotX</b><input type="range" id="dbg-rx" min="-180" max="180" step="5"><span id="val-rx">-90</span></div>
     <div class="dbg-row"><b>RotY</b><input type="range" id="dbg-ry" min="-180" max="180" step="5"><span id="val-ry">0</span></div>
     <div class="dbg-row"><b>RotZ</b><input type="range" id="dbg-rz" min="-180" max="180" step="5"><span id="val-rz">0</span></div>
-    <div class="dbg-row"><b>Scale</b><input type="range" id="dbg-scale" min="0.2" max="3.0" step="0.05"><span id="val-scale">1.00</span></div>
+    <div class="dbg-row"><b>Scale</b><input type="range" id="dbg-scale" min="0.2" max="3.0" step="0.05"><span id="val-scale">1.10</span></div>
     <div class="dbg-foot">
       <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="dbg-box"> 显示空间框</label>
       <button type="button" class="ar-btn" id="dbg-reset" style="padding:3px 9px;">恢复默认</button>
