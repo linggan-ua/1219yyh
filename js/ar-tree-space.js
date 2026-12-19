@@ -411,6 +411,7 @@
 
       syncInputs();
       if (/(?:^|[?&])debug=1(?:&|$)/.test(location.search)) {
+        btnToggle.style.display = '';
         panel.classList.add('show');
         btnToggle.classList.add('on');
       }
