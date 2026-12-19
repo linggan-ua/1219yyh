@@ -20,9 +20,9 @@
 </script>
 <script src="aframe.min.js"></script>
 <script src="aframe-ar.js"></script>
-<script src="js/tree-net.js?v=24"></script>
-<script src="js/ar-tree-space.js?v=24"></script>
-<script src="js/ar-tree-scene.js?v=24"></script>
+<script src="js/tree-net.js?v=25"></script>
+<script src="js/ar-tree-space.js?v=25"></script>
+<script src="js/ar-tree-scene.js?v=25"></script>
 <style>
 :root {
   --cyan: #3bf0ff;
@@ -276,7 +276,7 @@ body.preview-backdrop::before {
       </div>
       <div class="ar-actions">
         <button type="button" class="ar-btn" id="btn-space-debug" style="display:none;">空间调试</button>
-        <button type="button" class="ar-btn" id="btn-preview">免码预览</button>
+        <button type="button" class="ar-btn" id="btn-preview" style="display:none;">免码预览</button>
       </div>
     </div>
 
@@ -299,7 +299,7 @@ body.preview-backdrop::before {
     <span class="rc rc-tl"></span><span class="rc rc-tr"></span>
     <span class="rc rc-bl"></span><span class="rc rc-br"></span>
     <div class="reticle-text">对准舞台 AR 识别码唤醒 3D 生命之树</div>
-    <div class="reticle-link" id="reticle-preview">免码 3D 预览</div>
+    <div class="reticle-link" id="reticle-preview" style="display:none;">免码 3D 预览</div>
   </div>
 
   <!-- 底部「雨水 / 阳光」双按钮（变金色合奏时自动平滑消失） -->
@@ -349,7 +349,7 @@ body.preview-backdrop::before {
     </div>
     <div class="start-foot">
       <button type="button" id="start-ar-btn">开启 3D AR 生命之树</button>
-      <button type="button" id="start-preview-btn">免码 3D 预览试玩</button>
+      <button type="button" id="start-preview-btn" style="display:none;">免码 3D 预览试玩</button>
     </div>
   </div>
 </div>

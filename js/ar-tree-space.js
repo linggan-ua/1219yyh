@@ -410,6 +410,15 @@
       }
 
       syncInputs();
+      var isStaff = /(?:^|[?&])(?:debug|preview)=1(?:&|$)/.test(location.search);
+      if (isStaff) {
+        var btnPrev = document.getElementById('btn-preview');
+        var retPrev = document.getElementById('reticle-preview');
+        var startPrev = document.getElementById('start-preview-btn');
+        if (btnPrev) btnPrev.style.display = '';
+        if (retPrev) retPrev.style.display = '';
+        if (startPrev) startPrev.style.display = '';
+      }
       if (/(?:^|[?&])debug=1(?:&|$)/.test(location.search)) {
         btnToggle.style.display = '';
         panel.classList.add('show');
